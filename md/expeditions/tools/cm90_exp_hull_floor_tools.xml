@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions tool: set engine-native minimum hull percentage floor on ships.
+  One public operation per file. Contract v1, synchronous include_actions.
+  Call: md.cm90_exp_hull_floor_tools.Set
+  Input: $exp_request = table[$ship, $ships (optional list), $floor = 5]
+         $floor is a hull percentage 0..100. floor=0 restores normal destructibility.
+  Uses vanilla <set_object_min_hull exact="..."/> (common.xsd: "minimum hull value (percentage)").
+  Output: $exp_result = table[$tool = 'ship.hull_floor', $version = 1, $ok, $error, $floor, $count]
+-->
+<mdscript name="cm90_exp_hull_floor_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Set">
+      <actions>
+        <set_value name="$hf_req" exact="$exp_request"/>
+        <set_value name="$hf_floor" exact="5"/>
+        <do_if value="$hf_req.$floor?"><do_if value="$hf_req.$floor != null"><set_value name="$hf_floor" exact="$hf_req.$floor"/></do_if></do_if>
+        <set_value name="$hf_list" exact="[]"/>
+        <do_if value="$hf_req.$ships?"><do_if value="$hf_req.$ships != null"><do_for_each name="$hf_it" in="$hf_req.$ships"><append_to_list name="$hf_list" exact="$hf_it"/></do_for_each></do_if></do_if>
+        <do_if value="$hf_req.$ship?"><do_if value="$hf_req.$ship != null"><append_to_list name="$hf_list" exact="$hf_req.$ship"/></do_if></do_if>
+        <set_value name="$hf_count" exact="0"/>
+        <set_value name="$hf_error" exact="''"/>
+        <do_if value="$hf_floor lt 0 or $hf_floor gt 100">
+          <set_value name="$hf_error" exact="'floor_out_of_range'"/>
+        </do_if>
+        <do_elseif value="$hf_list.count == 0">
+          <set_value name="$hf_error" exact="'ships_required'"/>
+        </do_elseif>
+        <do_else>
+          <do_for_each name="$hf_s" in="$hf_list">
+            <do_if value="$hf_s != null"><do_if value="$hf_s.exists">
+              <set_value name="$hf_before" exact="$hf_s.hullpercentage"/>
+              <set_object_min_hull object="$hf_s" exact="$hf_floor"/>
+              <set_value name="$hf_count" operation="add"/>
+              <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool ship.hull_floor object=' + $hf_s + ' hullbefore=' + $hf_before + ' floor=' + $hf_floor + ' hullnow=' + $hf_s.hullpercentage + ' age=' + player.age"/>
+            </do_if></do_if>
+          </do_for_each>
+          <do_if value="$hf_count == 0"><set_value name="$hf_error" exact="'no_valid_ships'"/></do_if>
+        </do_else>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool ship.hull_floor summary ok=' + ($hf_error == '') + ' error=' + $hf_error + ' count=' + $hf_count + ' floor=' + $hf_floor + ' age=' + player.age"/>
+        <set_value name="$exp_result" exact="table[$tool = 'ship.hull_floor', $version = 1, $ok = $hf_error == '', $error = $hf_error, $floor = $hf_floor, $count = $hf_count]"/>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

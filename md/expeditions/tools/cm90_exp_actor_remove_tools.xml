@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions mission actor removal tool v1.
+  include_actions ref="md.cm90_exp_actor_remove_tools.Remove"
+  Input: $exp_request = table[$missioncue, $actor]
+  Output: $exp_result = table[$tool, $version, $ok, $error]
+-->
+<mdscript name="cm90_exp_actor_remove_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Remove">
+      <actions>
+        <set_value name="$ar_req" exact="$exp_request"/>
+        <set_value name="$ar_error" exact="''"/>
+        <do_if value="not $ar_req.$missioncue?"><set_value name="$ar_error" exact="'mission_cue_missing'"/></do_if>
+        <do_elseif value="not $ar_req.$actor?"><set_value name="$ar_error" exact="'actor_missing'"/></do_elseif>
+        <do_else>
+          <remove_cue_actor cue="$ar_req.$missioncue" actor="$ar_req.$actor"/>
+        </do_else>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool actor.remove ok=' + ($ar_error == '') + ' error=' + $ar_error"/>
+        <set_value name="$exp_result" exact="table[$tool = 'actor.remove', $version = 1, $ok = $ar_error == '', $error = $ar_error]"/>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

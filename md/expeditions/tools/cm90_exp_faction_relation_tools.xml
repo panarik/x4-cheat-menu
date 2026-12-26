@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions global faction relation tool. Changes global galaxy state, not just one ship.
+  One public operation per file. Contract v2, synchronous include_actions.
+  Call: md.cm90_exp_faction_relation_tools.Set
+  Input: $exp_request = table[$faction, $otherfaction, $value]
+  Output: $exp_result = table[$tool, $version = 2, $ok, $error, $faction, $otherfaction,
+                              $value, $before, $before_reverse, $after, $after_reverse, $applied]
+  Vanilla pattern (setup_gamestarts.xml): relations of locked factions (notably faction.xenon)
+  ignore set_faction_relation. Unlock locked sides (locked="false"), set relation, restore each
+  side's original isrelationlocked state afterwards. Uses real before/after checks.
+-->
+<mdscript name="cm90_exp_faction_relation_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Set">
+      <actions>
+        <set_value name="$fr_req" exact="$exp_request"/>
+        <set_value name="$fr_faction" exact="$fr_req.$faction"/>
+        <set_value name="$fr_other" exact="$fr_req.$otherfaction"/>
+        <set_value name="$fr_value" exact="$fr_req.$value"/>
+        <set_value name="$fr_before" exact="null"/><set_value name="$fr_before_rev" exact="null"/>
+        <set_value name="$fr_after" exact="null"/><set_value name="$fr_after_rev" exact="null"/>
+        <set_value name="$fr_lock_a" exact="false"/><set_value name="$fr_lock_b" exact="false"/>
+        <set_value name="$fr_applied" exact="false"/><set_value name="$fr_error" exact="''"/>
+        <do_if value="not $fr_faction? or not $fr_other?"><set_value name="$fr_error" exact="'relation_factions_missing'"/></do_if>
+        <do_elseif value="$fr_faction == $fr_other"><set_value name="$fr_error" exact="'relation_same_faction'"/></do_elseif>
+        <do_elseif value="not $fr_value?"><set_value name="$fr_error" exact="'relation_value_missing'"/></do_elseif>
+        <do_else>
+          <set_value name="$fr_before" exact="$fr_faction.relationto.{$fr_other}"/>
+          <set_value name="$fr_before_rev" exact="$fr_other.relationto.{$fr_faction}"/>
+          <set_value name="$fr_lock_a" exact="$fr_faction.isrelationlocked"/>
+          <set_value name="$fr_lock_b" exact="$fr_other.isrelationlocked"/>
+          <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool faction.relation set request faction=' + $fr_faction + ' other=' + $fr_other + ' before=' + $fr_before + ' before_rev=' + $fr_before_rev + ' target=' + $fr_value + ' lockA=' + $fr_lock_a + ' lockB=' + $fr_lock_b + ' age=' + player.age"/>
+          <!-- Vanilla unlock -> set -> relock pattern; unlock both directions if locked. -->
+          <do_if value="$fr_lock_a"><set_faction_relation_locked faction="$fr_faction" locked="false"/></do_if>
+          <do_if value="$fr_lock_b"><set_faction_relation_locked faction="$fr_other" locked="false"/></do_if>
+          <set_faction_relation faction="$fr_faction" otherfaction="$fr_other" value="$fr_value"/>
+          <set_value name="$fr_after" exact="$fr_faction.relationto.{$fr_other}"/>
+          <set_value name="$fr_after_rev" exact="$fr_other.relationto.{$fr_faction}"/>
+          <!-- DeadAir pattern: always write BOTH directions explicitly with the same target value while unlocked. -->
+          <set_faction_relation faction="$fr_other" otherfaction="$fr_faction" value="$fr_value"/>
+          <set_value name="$fr_after" exact="$fr_faction.relationto.{$fr_other}"/>
+          <set_value name="$fr_after_rev" exact="$fr_other.relationto.{$fr_faction}"/>
+          <set_value name="$fr_applied" exact="not ($fr_after lt $fr_value - 0.05 or $fr_after gt $fr_value + 0.05) and not ($fr_after_rev lt $fr_value - 0.05 or $fr_after_rev gt $fr_value + 0.05)"/>
+          <!-- Always restore original lock flags after setting so Xenon stays locked at the chosen value. -->
+          <do_if value="$fr_lock_a"><set_faction_relation_locked faction="$fr_faction" locked="true"/></do_if>
+          <do_if value="$fr_lock_b"><set_faction_relation_locked faction="$fr_other" locked="true"/></do_if>
+          <do_if value="not $fr_applied"><set_value name="$fr_error" exact="'relation_value_not_applied'"/></do_if>
+        </do_else>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool faction.relation result ok=' + ($fr_error == '') + ' error=' + $fr_error + ' applied=' + $fr_applied + ' after=' + $fr_after + ' after_rev=' + $fr_after_rev + ' lockA_now=' + (if $fr_faction? then $fr_faction.isrelationlocked else null) + ' lockB_now=' + (if $fr_other? then $fr_other.isrelationlocked else null) + ' enemyAB=' + (if $fr_faction? and $fr_other? then $fr_faction.hasrelation.enemy.{$fr_other} else false) + ' enemyBA=' + (if $fr_faction? and $fr_other? then $fr_other.hasrelation.enemy.{$fr_faction} else false) + ' age=' + player.age"/>
+        <set_value name="$exp_result" exact="table[$tool = 'faction.relation.set', $version = 2, $ok = $fr_error == '', $error = $fr_error, $faction = $fr_faction, $otherfaction = $fr_other, $value = $fr_value, $before = $fr_before, $before_reverse = $fr_before_rev, $after = $fr_after, $after_reverse = $fr_after_rev, $applied = $fr_applied]"/>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

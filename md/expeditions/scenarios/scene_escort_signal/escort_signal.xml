@@ -1,0 +1,394 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Episode 1, Scene 1: The signal that was not a distress call.
+  Native offer/briefing chain followed by a temporary global-relation Terran/Xenon observation,
+  machine-only communications, Kade's withdrawal and the Pilgrim escort hand-off.
+-->
+<mdscript name="cm90_exp_escort_signal" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Spawn_Cast"><actions>
+      <set_value name="$exp_request" exact="$es_spawn"/>
+      <include_actions ref="md.cm90_exp_ship_tools.Create"/>
+      <set_value name="$es_spawned" exact="$exp_result.$ship"/>
+      <do_if value="$exp_result.$ok">
+        <append_to_list name="md.$cm90.$escort.$ships" exact="$es_spawned"/>
+        <set_value name="$exp_request" exact="table[$object = $es_spawned, $name = $es_spawn.$name]"/>
+        <include_actions ref="md.cm90_exp_name_tools.Set"/>
+      </do_if>
+      <do_else><set_value name="md.$cm90.$escort.$setuperror" exact="'Scene 1 ship creation failed: ' + $exp_result.$error"/></do_else>
+    </actions></library>
+    <library name="Face_Cast"><actions>
+      <set_value name="$es_face_ok" exact="false"/>
+      <do_if value="$es_pilot != null"><do_if value="$es_pilot.exists"><set_value name="$es_face_ok" exact="true"/></do_if></do_if>
+      <do_if value="$es_face_ok">
+        <set_value name="$exp_request" exact="table[$pilot = $es_pilot, $line = $es_line, $caption = $es_caption, $page = 359501]"/>
+        <include_actions ref="md.cm90_exp_comm_tools.Face"/>
+      </do_if>
+      <do_else>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE Face SKIP reason=pilot_unavailable line=' + $es_line + ' age=' + player.age"/>
+        <set_value name="$exp_result" exact="table[$holdtime = 5s, $ok = false, $error = 'pilot_unavailable']"/>
+      </do_else>
+    </actions></library>
+    <library name="Objective_Cast"><actions>
+      <do_if value="md.$cm90.$escort.$missionok">
+        <set_value name="$exp_request" exact="$es_objective"/>
+        <include_actions ref="md.cm90_exp_mission_objective_tools.Set"/>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE objective Set step=' + $es_objective.$step + ' text=' + $es_objective.$text + ' ok=' + $exp_result.$ok + ' age=' + player.age"/>
+      </do_if>
+      <do_else>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE objective skip (missionok=false) step=' + $es_objective.$step + ' text=' + $es_objective.$text"/>
+      </do_else>
+    </actions></library>
+
+    <!-- Permanent cue handle owning Mission Manager mission and cue actors (never completes). -->
+    <cue name="Mission_Host" namespace="this" checkinterval="5s"><conditions><check_value value="false"/></conditions><actions><set_value name="$es_mhbeat" exact="player.age"/></actions></cue>
+
+    <cue name="Start" instantiate="true" namespace="this">
+      <conditions><event_cue_signalled/></conditions>
+      <actions>
+        <do_if value="not player.ship? or not player.zone?">
+          <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Campaign start refused: player ship/zone unavailable'"/>
+        </do_if>
+        <do_else>
+          <do_if value="md.$cm90.$escort? and md.$cm90.$escort.$active and md.$cm90.$escort.$missioncue?">
+            <set_value name="md.$cm90.$escort.$active" exact="false"/>
+            <signal_cue_instantly cue="Cleanup"/>
+            <do_if value="md.$cm90.$escort.$accepted and not md.$cm90.$escort.$testmode">
+              <set_value name="$exp_request" exact="table[$missioncue = md.$cm90.$escort.$missioncue, $type = 'aborted', $reason = 'Campaign restarted']"/>
+              <include_actions ref="md.cm90_exp_mission_complete_tools.Complete"/>
+            </do_if><do_elseif value="not md.$cm90.$escort.$testmode">
+              <set_value name="$exp_request" exact="table[$missioncue = md.$cm90.$escort.$missioncue]"/>
+              <include_actions ref="md.cm90_exp_mission_offer_remove_tools.Remove"/>
+            </do_elseif>
+          </do_if>
+          <do_if value="md.$cm90.$escort? and md.$cm90.$escort.$actor? and md.$cm90.$escort.$missioncue?">
+            <set_value name="$exp_request" exact="table[$missioncue = md.$cm90.$escort.$missioncue, $actor = md.$cm90.$escort.$actor]"/>
+            <include_actions ref="md.cm90_exp_actor_remove_tools.Remove"/>
+          </do_if>
+          <set_value name="$es_run" exact="1"/>
+          <do_if value="md.$cm90.$escort? and md.$cm90.$escort.$runid?"><set_value name="$es_run" exact="md.$cm90.$escort.$runid + 1"/></do_if>
+          <set_value name="md.$cm90.$escort" exact="table[$active = true, $accepted = false, $testmode = false, $runid = $es_run, $stage = 10, $beat = 0, $setuperror = '', $sector = null, $position = null, $observation = null, $missioncue = md.cm90_exp_escort_signal.Mission_Host, $actor = null, $noiseactor = null, $briefing = null, $ships = [], $observers = [], $terran = [], $xenon = [], $pilgrim = null, $echo1 = null, $echo2 = null, $echo3 = null, $xenon1 = null, $globalceasefire = null, $holdactive = false, $phase6triggered = false, $missionok = false, $reinforcements = [], $dialoguedone = false, $gatefreeage = 0s, $nextdelay = 1s, $noise_startage = 0, $status = 'Setting up the Sanctum Verge rendezvous']"/>
+          <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Campaign setup begin run=' + $es_run + ' scene=1'"/>
+          <set_value name="$exp_request" exact="table[$macro = macro.cluster_722_sector001_macro]"/><include_actions ref="md.cm90_exp_sector_tools.Find"/>
+          <do_if value="not $exp_result.$ok"><signal_cue_instantly cue="Scene1_Fail" param="'Sanctum Verge lookup failed: ' + $exp_result.$error"/></do_if>
+          <do_else>
+            <set_value name="md.$cm90.$escort.$sector" exact="$exp_result.$sector"/>
+            <set_value name="$exp_request" exact="table[$space = md.$cm90.$escort.$sector, $x = 180km, $y = 25km, $z = -220km]"/><include_actions ref="md.cm90_exp_position_tools.Create"/>
+            <do_if value="not $exp_result.$ok"><signal_cue_instantly cue="Scene1_Fail" param="'Rendezvous position failed: ' + $exp_result.$error"/></do_if>
+            <do_else>
+              <set_value name="md.$cm90.$escort.$position" exact="$exp_result.$position"/>
+              <set_value name="$es_briefing" exact="table[$step = 1, $action = objective.custom, $customaction = 'Investigate the survey signal', $object = md.$cm90.$escort.$sector, $offset = md.$cm90.$escort.$position, $radius = 25km, $text = 'Investigate the unidentified survey signal in Sanctum Verge']"/>
+              <set_value name="md.$cm90.$escort.$briefing" exact="$es_briefing"/>
+              <set_value name="$exp_request" exact="table[$missioncue = md.cm90_exp_escort_signal.Mission_Host, $name = 'Mara Venn', $faction = faction.argon]"/><include_actions ref="md.cm90_exp_actor_create_tools.Create"/>
+              <do_if value="not $exp_result.$ok"><signal_cue_instantly cue="Scene1_Fail" param="'Mission actor failed: ' + $exp_result.$error"/></do_if>
+              <do_else><set_value name="md.$cm90.$escort.$actor" exact="$exp_result.$actor"/><signal_cue_instantly cue="Prepare_Offer" param="md.$cm90.$escort.$runid"/></do_else>
+            </do_else>
+          </do_else>
+        </do_else>
+      </actions>
+      <cues>
+        <cue name="Offer_Accepted" instantiate="true" namespace="this"><conditions><check_any><event_object_signalled object="md.$cm90.$escort.$actor" param="'accept'"/><event_offer_accepted cue="md.$cm90.$escort.$missioncue"/></check_any></conditions><actions>
+          <do_if value="md.$cm90.$escort? and md.$cm90.$escort.$active and not md.$cm90.$escort.$accepted">
+            <set_value name="$exp_request" exact="table[$missioncue = md.$cm90.$escort.$missioncue]"/><include_actions ref="md.cm90_exp_mission_offer_remove_tools.Remove"/>
+            <set_value name="md.$cm90.$escort.$accepted" exact="true"/>
+            <set_value name="$exp_request" exact="table[$missioncue = md.$cm90.$escort.$missioncue, $name = 'Episode 1: The Signal Beneath the Static', $description = 'A repeating survey carrier carries an impossible machine-response signature. Investigate it in Sanctum Verge.', $type = missiontype.plot, $faction = faction.argon, $difficulty = level.medium, $abortable = true, $briefing = md.$cm90.$escort.$briefing]"/>
+            <include_actions ref="md.cm90_exp_mission_create_tools.Create"/>
+            <do_if value="not $exp_result.$ok"><signal_cue_instantly cue="Scene1_Fail" param="'Mission creation failed: ' + $exp_result.$error"/></do_if>
+            <do_else><set_value name="md.$cm90.$escort.$missionok" exact="true"/><set_value name="md.$cm90.$escort.$status" exact="'Investigate the unidentified survey signal'"/><signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE accepted run=' + md.$cm90.$escort.$runid + ' age=' + player.age"/><signal_cue_instantly cue="Schedule_Scene_Track" param="md.$cm90.$escort.$runid"/><show_notification text="'Episode 1 accepted: investigate the survey carrier in Sanctum Verge.'" timeout="10s" priority="9"/><signal_cue_instantly cue="Schedule_Watch" param="md.$cm90.$escort.$runid"/></do_else>
+          </do_if>
+        </actions></cue>
+      </cues>
+    </cue>
+
+    <cue name="Prepare_Offer" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><delay exact="1s"/><actions>
+      <do_if value="md.$cm90.$escort? and md.$cm90.$escort.$active and not md.$cm90.$escort.$accepted and event.param == md.$cm90.$escort.$runid">
+        <set_value name="$exp_request" exact="table[$missioncue = md.$cm90.$escort.$missioncue, $actor = md.$cm90.$escort.$actor, $name = 'Episode 1: The Signal Beneath the Static', $description = 'A repeating survey carrier carries an impossible machine-response signature. Investigate it in Sanctum Verge.', $type = missiontype.plot, $faction = faction.argon, $difficulty = level.medium, $abortable = true, $briefing = md.$cm90.$escort.$briefing]"/>
+        <include_actions ref="md.cm90_exp_mission_offer_create_tools.Create"/>
+        <do_if value="not $exp_result.$ok"><signal_cue_instantly cue="Scene1_Fail" param="'Offer creation failed: ' + $exp_result.$error"/></do_if>
+        <do_else><set_value name="md.$cm90.$escort.$status" exact="'Accept Episode 1 in Important Mission Offers'"/><show_notification text="'Episode 1 is available in Important Mission Offers.'" timeout="10s" priority="9"/></do_else>
+      </do_if>
+    </actions></cue>
+
+    <cue name="Schedule_Watch" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><delay exact="3s"/><actions>
+      <do_if value="md.$cm90.$escort? and md.$cm90.$escort.$active and md.$cm90.$escort.$accepted and event.param == md.$cm90.$escort.$runid"><signal_cue_instantly cue="Watch" param="event.param"/></do_if>
+    </actions></cue>
+
+    <cue name="Watch" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <do_if value="md.$cm90.$escort? and md.$cm90.$escort.$active and md.$cm90.$escort.$accepted and event.param == md.$cm90.$escort.$runid">
+        <do_if value="md.$cm90.$escort.$stage == 10 or md.$cm90.$escort.$stage == 20">
+          <set_value name="$es_targetpos" exact="md.$cm90.$escort.$position"/><do_if value="md.$cm90.$escort.$stage == 20"><set_value name="$es_targetpos" exact="md.$cm90.$escort.$observation"/></do_if>
+          <set_value name="$exp_request" exact="table[$sector = md.$cm90.$escort.$sector, $position = $es_targetpos, $approachobject = player.entity, $distance = 25km]"/><include_actions ref="md.cm90_exp_arrival_tools.Check"/>
+          <do_if value="not $exp_result.$ok"><signal_cue_instantly cue="Scene1_Fail" param="'Navigation target became unavailable'"/></do_if>
+          <do_elseif value="$exp_result.$arrived and md.$cm90.$escort.$stage == 10"><signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE arrival rendezvous run=' + event.param + ' age=' + player.age + ' player=' + player.entity.position"/><signal_cue_instantly cue="Scene1_Setup" param="event.param"/></do_elseif>
+          <do_elseif value="$exp_result.$arrived and md.$cm90.$escort.$stage == 20">
+            <set_value name="md.$cm90.$escort.$stage" exact="30"/><set_value name="md.$cm90.$escort.$beat" exact="0"/><signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE arrival observation run=' + event.param + ' age=' + player.age + ' player=' + player.entity.position"/><signal_cue_instantly cue="Scene1_Beat" param="table[$runid = event.param, $beat = 0]"/>
+          </do_elseif><do_else><signal_cue_instantly cue="Schedule_Watch" param="event.param"/></do_else>
+        </do_if>
+        <do_elseif value="md.$cm90.$escort.$stage == 50">
+          <set_value name="$w50_dist" exact="-1km"/>
+          <do_if value="md.$cm90.$escort.$pilgrim != null"><do_if value="md.$cm90.$escort.$pilgrim.exists"><set_value name="$w50_dist" exact="player.ship.distanceto.{md.$cm90.$escort.$pilgrim}"/></do_if></do_if>
+          <set_value name="$exp_request" exact="table[$target = md.$cm90.$escort.$pilgrim, $approachobject = player.ship, $distance = 20km]"/><include_actions ref="md.cm90_exp_arrival_tools.Check"/>
+          <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE Watch20km shipDistm=' + $w50_dist + ' checkArrived=' + $exp_result.$arrived + ' gateOpen=' + (player.age ge md.$cm90.$escort.$gatefreeage) + ' age=' + player.age"/>
+          <do_if value="$exp_result.$ok"><do_if value="$exp_result.$arrived"><do_if value="player.age ge md.$cm90.$escort.$gatefreeage">
+            <set_value name="md.$cm90.$escort.$stage" exact="60"/><set_value name="md.$cm90.$escort.$status" exact="'Scene 1 complete: Pilgrim accepts you as flight lead'"/><signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE APPROACH GATE PASSED stage=50->60 player within 20km of Mara shipDistm=' + $w50_dist + ' age=' + player.age"/>
+            <set_value name="$es_pilot" exact="md.$cm90.$escort.$pilgrim.pilot"/><set_value name="$es_line" exact="15"/><set_value name="$es_caption" exact="'CAPTAIN MARA VENN // PILGRIM'"/><include_actions ref="Face_Cast"/>
+            <set_value name="$es_objective" exact="table[$missioncue = md.cm90_exp_escort_signal.Mission_Host, $step = 5, $action = objective.custom, $customaction = 'Escort Pilgrim', $object = md.$cm90.$escort.$pilgrim, $text = 'Scene 1 complete: stay with Pilgrim (flight lead accepted)']"/><include_actions ref="Objective_Cast"/>
+            <show_notification text="'Scene 1 complete: Mara Venn accepts you as flight lead.'" timeout="12s" priority="9"/>
+          </do_if></do_if></do_if>
+          <do_if value="md.$cm90.$escort.$stage lt 60"><signal_cue_instantly cue="Schedule_Watch" param="event.param"/></do_if>
+        </do_elseif>
+        <do_elseif value="md.$cm90.$escort.$stage lt 60"><signal_cue_instantly cue="Schedule_Watch" param="event.param"/></do_elseif>
+      </do_if>
+    </actions></cue>
+
+    <cue name="Scene1_Test" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <signal_cue_instantly cue="Abort"/>
+      <do_if value="not player.ship? or not player.sector?">
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE TEST refused: player ship/sector unavailable'"/>
+      </do_if><do_else>
+        <set_value name="$es_run" exact="1"/><do_if value="md.$cm90.$escort? and md.$cm90.$escort.$runid?"><set_value name="$es_run" exact="md.$cm90.$escort.$runid + 1"/></do_if>
+        <set_value name="md.$cm90.$escort" exact="table[$active = true, $accepted = true, $testmode = true, $runid = $es_run, $stage = 30, $beat = 0, $setuperror = '', $sector = player.sector, $position = null, $observation = null, $missioncue = md.cm90_exp_escort_signal.Mission_Host, $actor = null, $noiseactor = null, $briefing = null, $ships = [], $observers = [], $terran = [], $xenon = [], $pilgrim = null, $echo1 = null, $echo2 = null, $echo3 = null, $xenon1 = null, $globalceasefire = null, $holdactive = true, $phase6triggered = false, $missionok = false, $reinforcements = [], $dialoguedone = false, $gatefreeage = 0s, $nextdelay = 1s, $noise_startage = 0, $status = 'Scene 1 test: stationary observation hold active (phases 1-3)']"/>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE TEST START run=' + $es_run + ' age=' + player.age + ' player=' + player.entity.position + ' place=' + event.param.$place + ' dist=' + event.param.$dist + ' xyz=' + event.param.$xkm + ',' + event.param.$ykm + ',' + event.param.$zkm"/>
+        <set_value name="$ms_request" exact="table[$place = event.param.$place, $distancekm = event.param.$dist, $xkm = event.param.$xkm, $ykm = event.param.$ykm, $zkm = event.param.$zkm, $move = false, $holdstation = true]"/><include_actions ref="md.cm90_microscene_terran_and_xenon_together.Spawn"/><set_value name="md.$cm90.$escort.$globalceasefire" exact="$ms_result.$globalceasefire"/>
+        <set_value name="md.$cm90.$escort.$echo1" exact="$ms_result.$echo1"/><set_value name="md.$cm90.$escort.$echo2" exact="$ms_result.$echo2"/><set_value name="md.$cm90.$escort.$echo3" exact="$ms_result.$echo3"/><set_value name="md.$cm90.$escort.$xenon1" exact="$ms_result.$xenon1"/>
+        <set_value name="md.$cm90.$escort.$ships" exact="$ms_result.$ships"/><set_value name="md.$cm90.$escort.$observers" exact="$ms_result.$observers"/><set_value name="md.$cm90.$escort.$terran" exact="$ms_result.$terran"/><set_value name="md.$cm90.$escort.$xenon" exact="$ms_result.$xenon"/>
+        <do_if value="not $ms_result.$ok"><set_value name="md.$cm90.$escort.$setuperror" exact="'Test formation failed: ' + $ms_result.$error"/></do_if>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE TEST stationary cast spawned, holdactive=true, Pilgrim deferred until phase-4 release age=' + player.age"/>
+        <set_value name="$exp_request" exact="table[$missioncue = md.cm90_exp_escort_signal.Mission_Host]"/><include_actions ref="md.cm90_exp_noise_actor_tools.Create"/><set_value name="md.$cm90.$escort.$noiseactor" exact="$exp_result.$actor"/>
+        <do_if value="not $exp_result.$ok"><set_value name="md.$cm90.$escort.$setuperror" exact="'Test noise actor failed: ' + $exp_result.$error"/></do_if>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE TEST CAST run=' + $es_run + ' ships=' + md.$cm90.$escort.$ships.count + ' echo1=' + md.$cm90.$escort.$echo1 + ' echo2=' + md.$cm90.$escort.$echo2 + ' echo3=' + md.$cm90.$escort.$echo3 + ' xenon1=' + md.$cm90.$escort.$xenon1 + ' pilgrimDeferred=true'"/>
+        <set_value name="$es_initobj" exact="player.ship"/><do_if value="md.$cm90.$escort.$echo1 != null"><do_if value="md.$cm90.$escort.$echo1.exists"><set_value name="$es_initobj" exact="md.$cm90.$escort.$echo1"/></do_if></do_if>
+        <set_value name="$exp_request" exact="table[$missioncue = md.cm90_exp_escort_signal.Mission_Host, $name = 'Scene 1: The Signal Beneath the Static', $description = 'Observe the signal, survive the Xenon waves and link up with Mara Venn.', $type = missiontype.plot, $faction = faction.argon, $abortable = true, $briefing = table[$step = 1, $action = objective.custom, $customaction = 'Observe the signal', $object = $es_initobj, $text = 'Observe the stationary Terran and Xenon group']]"/>
+        <include_actions ref="md.cm90_exp_mission_create_tools.Create"/>
+        <do_if value="$exp_result.$ok"><set_value name="md.$cm90.$escort.$missionok" exact="true"/></do_if>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE TEST mission.create ok=' + $exp_result.$ok + ' error=' + $exp_result.$error + ' missionok=' + md.$cm90.$escort.$missionok + ' age=' + player.age"/>
+        <do_if value="md.$cm90.$escort.$setuperror != ''"><signal_cue_instantly cue="Scene1_Fail" param="md.$cm90.$escort.$setuperror"/></do_if><do_else>
+          <signal_cue_instantly cue="Scene_Track" param="$es_run"/><signal_cue_instantly cue="Schedule_Scene_Track" param="$es_run"/><signal_cue_instantly cue="Scene1_Beat" param="table[$runid = $es_run, $beat = 0]"/>
+        </do_else>
+      </do_else>
+    </actions></cue>
+
+    <cue name="Schedule_Scene_Track" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><delay exact="5s"/><actions>
+      <do_if value="md.$cm90.$escort? and md.$cm90.$escort.$active and event.param == md.$cm90.$escort.$runid"><signal_cue_instantly cue="Scene_Track" param="event.param"/><signal_cue_instantly cue="Schedule_Scene_Track" param="event.param"/></do_if>
+    </actions></cue>
+    <cue name="Scene_Track" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <do_if value="md.$cm90.$escort? and md.$cm90.$escort.$active and event.param == md.$cm90.$escort.$runid">
+        <do_if value="md.$cm90.$escort.$holdactive?"><do_if value="md.$cm90.$escort.$holdactive"><set_value name="$exp_request" exact="table[$ships = md.$cm90.$escort.$ships]"/><include_actions ref="md.cm90_exp_hold_check_tools.Enforce"/></do_if></do_if>
+        <set_value name="$exp_request" exact="table[$objects = md.$cm90.$escort.$ships, $tag = 'SCENE run=' + md.$cm90.$escort.$runid + ' stage=' + md.$cm90.$escort.$stage + ' beat=' + md.$cm90.$escort.$beat]"/><include_actions ref="md.cm90_exp_track_tools.Snapshot"/>
+      </do_if>
+    </actions></cue>
+
+    <cue name="Scene1_Setup" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <do_if value="md.$cm90.$escort.$active and event.param == md.$cm90.$escort.$runid and md.$cm90.$escort.$stage == 10"><signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE setup begin run=' + event.param + ' age=' + player.age + ' player=' + player.entity.position"/>
+        <set_value name="$exp_request" exact="table[$space = md.$cm90.$escort.$sector, $x = 42.592km, $y = 40.408km, $z = -257.419km]"/><include_actions ref="md.cm90_exp_position_tools.Create"/>
+        <set_value name="md.$cm90.$escort.$observation" exact="$exp_result.$position"/>
+        <do_if value="not $exp_result.$ok"><set_value name="md.$cm90.$escort.$setuperror" exact="'Observation position failed: ' + $exp_result.$error"/></do_if>
+        <set_value name="$exp_request" exact="table[$missioncue = md.$cm90.$escort.$missioncue]"/><include_actions ref="md.cm90_exp_noise_actor_tools.Create"/><set_value name="md.$cm90.$escort.$noiseactor" exact="$exp_result.$actor"/>
+        <do_if value="not $exp_result.$ok"><set_value name="md.$cm90.$escort.$setuperror" exact="'Noise actor failed: ' + $exp_result.$error"/></do_if>
+        <set_value name="$ms_request" exact="table[$place = 'abs', $xkm = 46, $ykm = 40, $zkm = -263, $move = false, $holdstation = true]"/><include_actions ref="md.cm90_microscene_terran_and_xenon_together.Spawn"/><set_value name="md.$cm90.$escort.$globalceasefire" exact="$ms_result.$globalceasefire"/>
+        <do_if value="not $ms_result.$ok"><set_value name="md.$cm90.$escort.$setuperror" exact="'Terran-Xenon formation failed: ' + $ms_result.$error"/></do_if>
+        <set_value name="md.$cm90.$escort.$echo1" exact="$ms_result.$echo1"/><set_value name="md.$cm90.$escort.$echo2" exact="$ms_result.$echo2"/><set_value name="md.$cm90.$escort.$echo3" exact="$ms_result.$echo3"/><set_value name="md.$cm90.$escort.$xenon1" exact="$ms_result.$xenon1"/>
+        <set_value name="md.$cm90.$escort.$ships" exact="$ms_result.$ships"/><set_value name="md.$cm90.$escort.$observers" exact="$ms_result.$observers"/><set_value name="md.$cm90.$escort.$terran" exact="$ms_result.$terran"/><set_value name="md.$cm90.$escort.$xenon" exact="$ms_result.$xenon"/>
+        <set_value name="md.$cm90.$escort.$holdactive" exact="true"/><set_value name="md.$cm90.$escort.$pilgrim" exact="null"/>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE setup stationary hold active, Pilgrim deferred until phase-4 release age=' + player.age"/>
+        <do_if value="md.$cm90.$escort.$setuperror != ''"><signal_cue_instantly cue="Scene1_Fail" param="md.$cm90.$escort.$setuperror"/></do_if>
+        <do_else>
+        <set_value name="md.$cm90.$escort.$stage" exact="20"/><set_value name="md.$cm90.$escort.$status" exact="'Investigate the Terran-Xenon formation'"/>
+        <set_value name="$es_objective" exact="table[$missioncue = md.cm90_exp_escort_signal.Mission_Host, $step = 2, $action = objective.custom, $customaction = 'Investigate the survey signal', $object = md.$cm90.$escort.$sector, $offset = md.$cm90.$escort.$observation, $radius = 25km, $text = 'Investigate the unidentified survey signal']"/><include_actions ref="Objective_Cast"/>
+        <set_value name="$exp_request" exact="table[$text = 'Survey carrier localised. Multiple Terran and Xenon ships are holding position without engaging.']"/><include_actions ref="md.cm90_exp_signal_tools.Pulse"/>
+        <signal_cue_instantly cue="Schedule_Watch" param="event.param"/>
+        </do_else>
+      </do_if>
+    </actions></cue>
+
+    <cue name="Schedule_Beat" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><delay exact="md.$cm90.$escort.$nextdelay"/><actions>
+      <do_if value="md.$cm90.$escort?"><do_if value="md.$cm90.$escort.$active and event.param.$runid == md.$cm90.$escort.$runid and event.param.$beat == md.$cm90.$escort.$beat">
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE Schedule_Beat FIRE nextbeat=' + event.param.$beat + ' waited=' + md.$cm90.$escort.$nextdelay + ' age=' + player.age"/>
+        <signal_cue_instantly cue="Scene1_Beat" param="event.param"/>
+      </do_if></do_if>
+    </actions></cue>
+
+    <!-- Callback when embedded microscene xenon_noise finishes BOTH transmissions 5 and 6 and closes windows cleanly. -->
+    <cue name="Scene_Noise_Done" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <do_if value="md.$cm90.$escort?"><do_if value="md.$cm90.$escort.$active and md.$cm90.$escort.$stage == 30 and md.$cm90.$escort.$beat == 4">
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE MICROSCENE HANDOFF DONE source=xenon_noise signal=Scene_Noise_Done totalNoiseElapsed=' + (player.age - md.$cm90.$escort.$noise_startage) + ' -> advancing from beat 4 to beat 5 (line 7 Echo) after 1.5s gap age=' + player.age"/>
+        <set_value name="md.$cm90.$escort.$beat" exact="5"/>
+        <set_value name="md.$cm90.$escort.$nextdelay" exact="1.5s"/>
+        <set_value name="md.$cm90.$escort.$status" exact="'Phases 2-3 dialogue: noise exchange complete, resuming human dialogue (ships still holding)'"/>
+        <signal_cue_instantly cue="Schedule_Beat" param="table[$runid = md.$cm90.$escort.$runid, $beat = 5]"/>
+      </do_if></do_if>
+    </actions></cue>
+
+    <cue name="Scene1_Beat" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <do_if value="md.$cm90.$escort?"><do_if value="md.$cm90.$escort.$active and event.param.$runid == md.$cm90.$escort.$runid and event.param.$beat == md.$cm90.$escort.$beat">
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE beat ENTER run=' + event.param.$runid + ' stage=' + md.$cm90.$escort.$stage + ' beat=' + event.param.$beat + ' age=' + player.age"/>
+
+        <do_if value="md.$cm90.$escort.$stage == 30">
+          <!-- Beat 4: hand off noise lines 5 & 6 to the verified standalone microscene xenon_noise (external mode). -->
+          <do_if value="event.param.$beat == 4">
+            <set_value name="md.$cm90.$escort.$noise_startage" exact="player.age"/>
+            <set_value name="md.$cm90.$escort.$status" exact="'Phases 2-3: Xenon noise exchange (2 transmissions, ships holding station)'"/>
+            <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE MICROSCENE CALL target=xenon_noise mode=external lines=5,6 fromStage=30 fromBeat=4 waitSignal=Scene_Noise_Done holdactive=' + md.$cm90.$escort.$holdactive + ' age=' + player.age"/>
+            <signal_cue_instantly cue="md.cm90_microscene_xenon_noise_channel.Start" param="table[$external = true]"/>
+          </do_if>
+          <!-- Beats 0,1,2,3,5,6: human lines 1,2,3,4,7,8; advance after computed comm.Face holdtime. -->
+          <do_elseif value="event.param.$beat lt 7">
+            <set_value name="$es_line" exact="8"/>
+            <do_if value="event.param.$beat == 0"><set_value name="$es_line" exact="1"/></do_if>
+            <do_elseif value="event.param.$beat == 1"><set_value name="$es_line" exact="2"/></do_elseif>
+            <do_elseif value="event.param.$beat == 2"><set_value name="$es_line" exact="3"/></do_elseif>
+            <do_elseif value="event.param.$beat == 3"><set_value name="$es_line" exact="4"/></do_elseif>
+            <do_elseif value="event.param.$beat == 5"><set_value name="$es_line" exact="7"/></do_elseif>
+            <set_value name="$es_pilot" exact="null"/><set_value name="$es_caption" exact="'ECHO TWO // TERRAN'"/>
+            <do_if value="md.$cm90.$escort.$echo2 != null"><do_if value="md.$cm90.$escort.$echo2.exists"><set_value name="$es_pilot" exact="md.$cm90.$escort.$echo2.pilot"/></do_if></do_if>
+            <do_if value="event.param.$beat == 1 or event.param.$beat == 3 or event.param.$beat == 6">
+              <set_value name="$es_pilot" exact="null"/><set_value name="$es_caption" exact="'LT. IONA KADE // ECHO ONE'"/>
+              <do_if value="md.$cm90.$escort.$echo1 != null"><do_if value="md.$cm90.$escort.$echo1.exists"><set_value name="$es_pilot" exact="md.$cm90.$escort.$echo1.pilot"/></do_if></do_if>
+            </do_if>
+            <include_actions ref="Face_Cast"/>
+            <set_value name="$es_hold" exact="13s"/><do_if value="$exp_result.$holdtime != null"><set_value name="$es_hold" exact="$exp_result.$holdtime"/></do_if>
+            <set_value name="md.$cm90.$escort.$nextdelay" exact="$es_hold"/>
+            <set_value name="md.$cm90.$escort.$beat" exact="event.param.$beat + 1"/>
+            <do_if value="event.param.$beat == 3"><set_value name="$exp_request" exact="table[$text = 'The survey carrier changes. A structured machine pulse answers from the cloud.']"/><include_actions ref="md.cm90_exp_signal_tools.Pulse"/></do_if>
+            <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE FACE step line=' + $es_line + ' ok=' + (if $exp_result.$ok? then $exp_result.$ok else 'n/a') + ' holdtime=' + $es_hold + ' nextdelay=' + $es_hold + ' nextbeat=' + md.$cm90.$escort.$beat + ' age=' + player.age"/>
+            <signal_cue_instantly cue="Schedule_Beat" param="table[$runid = event.param.$runid, $beat = md.$cm90.$escort.$beat]"/>
+          </do_elseif>
+          <!-- Beat 7: dedicated phase-4 transition step (runs ONLY after line 8 window finished its holdtime). -->
+          <do_elseif value="event.param.$beat == 7">
+            <set_value name="md.$cm90.$escort.$holdactive" exact="false"/>
+            <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE PHASE TRANSITION stage=30->40 beat=7 RELEASE after line-8 window closed: spawn Pilgrim, release hold, terrans withdraw, phase-1 Xenons attack player run=' + event.param.$runid + ' age=' + player.age"/>
+            <do_if value="md.$cm90.$escort.$pilgrim == null">
+              <set_value name="$ms_request" exact="table[$place = 'abs', $xkm = 31, $ykm = 34, $zkm = -245]"/>
+              <do_if value="md.$cm90.$escort.$testmode"><set_value name="$ms_request" exact="table[$place = 'ahead', $distancekm = 15, $xkm = 0, $ykm = 3, $zkm = 0]"/></do_if>
+              <include_actions ref="md.cm90_microscene_pilgrim_reveal.Spawn"/>
+              <set_value name="md.$cm90.$escort.$pilgrim" exact="$ms_result.$ship"/>
+              <do_if value="$ms_result.$ok"><append_to_list name="md.$cm90.$escort.$ships" exact="$ms_result.$ship"/></do_if>
+              <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE Pilgrim spawned at phase-4 release ok=' + $ms_result.$ok + ' ship=' + md.$cm90.$escort.$pilgrim + ' pos=' + (if md.$cm90.$escort.$pilgrim != null then md.$cm90.$escort.$pilgrim.position else null) + ' age=' + player.age"/>
+            </do_if>
+            <set_value name="$exp_request" exact="table[$ships = md.$cm90.$escort.$terran]"/><include_actions ref="md.cm90_exp_release_station_tools.Release"/>
+            <set_value name="$exp_request" exact="table[$ships = md.$cm90.$escort.$xenon]"/><include_actions ref="md.cm90_exp_release_station_tools.Release"/>
+            <set_value name="$exp_request" exact="table[$ships = md.$cm90.$escort.$xenon]"/><include_actions ref="md.cm90_exp_ceasefire_disarm_tools.Disarm"/>
+            <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE Withdraw call ships=' + md.$cm90.$escort.$terran.count + ' leader=' + md.$cm90.$escort.$echo1 + ' age=' + player.age"/>
+            <set_value name="$ms_request" exact="table[$leader = md.$cm90.$escort.$echo1, $ships = md.$cm90.$escort.$terran]"/><include_actions ref="md.cm90_microscene_kade_withdrawal.Withdraw"/>
+            <set_value name="$ms_request" exact="table[$formation = table[$globalceasefire = md.$cm90.$escort.$globalceasefire]]"/><include_actions ref="md.cm90_microscene_terran_and_xenon_together.RestoreCeasefire"/><set_value name="md.$cm90.$escort.$globalceasefire" exact="null"/>
+            <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE global relation restored; ordering phase-1 Xenons Attack on player.ship count=' + md.$cm90.$escort.$xenon.count + ' age=' + player.age"/>
+            <do_for_each name="$es_x" in="md.$cm90.$escort.$xenon"><do_if value="$es_x != null"><do_if value="$es_x.exists"><set_value name="$exp_request" exact="table[$ship = $es_x, $faction = faction.xenon, $target = player.ship, $level = 0.7]"/><include_actions ref="md.cm90_exp_hostile_tools.PrepareHostile"/></do_if></do_if></do_for_each>
+            <set_value name="md.$cm90.$escort.$stage" exact="40"/><set_value name="md.$cm90.$escort.$beat" exact="0"/><set_value name="md.$cm90.$escort.$phase6triggered" exact="false"/><set_value name="md.$cm90.$escort.$status" exact="'Pilgrim arrived: Terrans withdrawing, phase-1 Xenons attacking you. Protect Pilgrim.'"/>
+            <set_value name="$es_objobj" exact="player.ship"/><do_if value="md.$cm90.$escort.$xenon1 != null"><do_if value="md.$cm90.$escort.$xenon1.exists"><set_value name="$es_objobj" exact="md.$cm90.$escort.$xenon1"/></do_if></do_if>
+            <set_value name="$es_objective" exact="table[$missioncue = md.cm90_exp_escort_signal.Mission_Host, $step = 3, $action = objective.custom, $customaction = 'Destroy Xenon wave 1', $object = $es_objobj, $text = 'Destroy the Xenon ships attacking you (wave 1)']"/><include_actions ref="Objective_Cast"/>
+            <set_value name="$exp_request" exact="table[$text = 'Unstable transponder detected: survey vessel Pilgrim. Xenon ships are turning on your vessel.']"/><include_actions ref="md.cm90_exp_signal_tools.Pulse"/>
+            <!-- Betty speaks first on clear audio; Mara starts only 4.5s later (stage 40 beat 0). -->
+            <set_value name="$exp_request" exact="table[$line = [22], $priority = 90, $caninterrupt = false]"/><include_actions ref="md.cm90_exp_betty_tools.Betty"/>
+            <set_value name="md.$cm90.$escort.$nextdelay" exact="4.5s"/>
+            <signal_cue_instantly cue="Schedule_Phase6_Watch" param="event.param.$runid"/>
+            <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE BEAT-TIMING phase-4 complete; Betty line 22 started now, next Mara line 9 scheduled after nextdelay=4.5s age=' + player.age"/>
+            <signal_cue_instantly cue="Schedule_Beat" param="table[$runid = event.param.$runid, $beat = 0]"/>
+          </do_elseif>
+        </do_if>
+
+        <do_elseif value="md.$cm90.$escort.$stage == 40">
+          <do_if value="md.$cm90.$escort.$pilgrim == null"><signal_cue_instantly cue="Scene1_Fail" param="'Pilgrim reference missing during dialogue'"/></do_if>
+          <do_elseif value="not md.$cm90.$escort.$pilgrim.exists"><signal_cue_instantly cue="Scene1_Fail" param="'Pilgrim ship destroyed during dialogue'"/></do_elseif>
+          <do_elseif value="md.$cm90.$escort.$beat lt 6">
+            <set_value name="$es_line" exact="event.param.$beat + 9"/>
+            <set_value name="$es_pilot" exact="md.$cm90.$escort.$pilgrim.pilot"/><set_value name="$es_caption" exact="'CAPTAIN MARA VENN // PILGRIM'"/>
+            <include_actions ref="Face_Cast"/>
+            <set_value name="$es_hold" exact="13s"/><do_if value="$exp_result.$holdtime != null"><set_value name="$es_hold" exact="$exp_result.$holdtime"/></do_if>
+            <set_value name="md.$cm90.$escort.$nextdelay" exact="$es_hold"/>
+            <set_value name="md.$cm90.$escort.$beat" exact="event.param.$beat + 1"/>
+            <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE FACE Mara step line=' + $es_line + ' holdtime=' + $es_hold + ' nextbeat=' + md.$cm90.$escort.$beat + ' age=' + player.age"/>
+            <signal_cue_instantly cue="Schedule_Beat" param="table[$runid = event.param.$runid, $beat = md.$cm90.$escort.$beat]"/>
+          </do_elseif>
+          <do_elseif value="md.$cm90.$escort.$beat == 6">
+            <set_value name="md.$cm90.$escort.$dialoguedone" exact="true"/>
+            <set_value name="md.$cm90.$escort.$stage" exact="45"/><set_value name="md.$cm90.$escort.$status" exact="'Mara dialogue done: finish off the remaining Xenon waves before approaching Pilgrim'"/>
+            <set_value name="$es_objobj" exact="md.$cm90.$escort.$pilgrim"/>
+            <set_value name="$es_objective" exact="table[$missioncue = md.cm90_exp_escort_signal.Mission_Host, $step = 3, $action = objective.custom, $customaction = 'Destroy Xenon attackers', $object = $es_objobj, $text = 'Destroy all remaining Xenon attackers before approaching Mara']"/><include_actions ref="Objective_Cast"/>
+            <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE PHASE TRANSITION stage=40->45 Mara lines 9-14 complete -> COMBAT GATE active (need dialogueDone + phase-6 spawned + all phase-1 and phase-6 Xenons dead before stage 50) age=' + player.age"/>
+          </do_elseif>
+        </do_elseif>
+
+      </do_if></do_if>
+    </actions></cue>
+
+    <cue name="Schedule_Phase6_Watch" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><delay exact="3s"/><actions>
+      <do_if value="md.$cm90.$escort?"><do_if value="md.$cm90.$escort.$active and event.param == md.$cm90.$escort.$runid and md.$cm90.$escort.$stage ge 40 and md.$cm90.$escort.$stage lt 50">
+        <signal_cue_instantly cue="Phase6_Watch" param="event.param"/>
+      </do_if></do_if>
+    </actions></cue>
+
+    <!-- Persistent combat gate (stages 40-45): spawns phase 6 on wave-1 clear, NEVER advances to approach until BOTH waves are dead. -->
+    <cue name="Phase6_Watch" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <do_if value="md.$cm90.$escort?"><do_if value="md.$cm90.$escort.$active and event.param == md.$cm90.$escort.$runid and md.$cm90.$escort.$stage ge 40 and md.$cm90.$escort.$stage lt 50">
+        <set_value name="$p6_alive" exact="0"/>
+        <do_for_each name="$p6_x" in="md.$cm90.$escort.$xenon">
+          <do_if value="$p6_x != null"><do_if value="$p6_x.exists"><do_if value="$p6_x.isoperational"><do_if value="not $p6_x.iswreck"><set_value name="$p6_alive" exact="$p6_alive + 1"/></do_if></do_if></do_if></do_if>
+        </do_for_each>
+        <set_value name="$p6_reinf_alive" exact="0"/>
+        <do_for_each name="$p6_rx" in="md.$cm90.$escort.$reinforcements">
+          <do_if value="$p6_rx != null"><do_if value="$p6_rx.exists"><do_if value="$p6_rx.isoperational"><do_if value="not $p6_rx.iswreck"><set_value name="$p6_reinf_alive" exact="$p6_reinf_alive + 1"/></do_if></do_if></do_if></do_if>
+        </do_for_each>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE CombatGate stage=' + md.$cm90.$escort.$stage + ' phase1Alive=' + $p6_alive + '/3 p6triggered=' + md.$cm90.$escort.$phase6triggered + ' reinforceAlive=' + $p6_reinf_alive + '/4 dialogueDone=' + md.$cm90.$escort.$dialoguedone + ' age=' + player.age"/>
+
+        <do_if value="$p6_alive == 0 and not md.$cm90.$escort.$phase6triggered">
+          <set_value name="md.$cm90.$escort.$phase6triggered" exact="true"/>
+          <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE PHASE 6 TRIGGER all phase-1 Xenons eliminated -> spawning reinforcement wave 1x L + 3x M age=' + player.age"/>
+          <set_value name="$ms_request" exact="table[$place = 'ahead', $distancekm = 25]"/><include_actions ref="md.cm90_microscene_xenon_intercept.Spawn_Wave"/>
+          <set_value name="$p6_wave" exact="$ms_result.$xenon"/>
+          <set_value name="md.$cm90.$escort.$reinforcements" exact="$p6_wave"/>
+          <set_value name="$p6_reinf_alive" exact="$p6_wave.count"/>
+          <do_for_each name="$p6_w" in="$p6_wave">
+            <do_if value="$p6_w != null"><do_if value="$p6_w.exists">
+              <set_value name="$exp_request" exact="table[$ship = $p6_w, $faction = faction.xenon, $target = player.ship, $level = 0.8]"/><include_actions ref="md.cm90_exp_hostile_tools.PrepareHostile"/>
+              <append_to_list name="md.$cm90.$escort.$ships" exact="$p6_w"/>
+            </do_if></do_if>
+          </do_for_each>
+          <set_value name="md.$cm90.$escort.$status" exact="'Phase 6: destroy the Xenon reinforcement wave (1x L + 3x M)'"/>
+          <set_value name="$es_objobj" exact="md.$cm90.$escort.$pilgrim"/><do_if value="$p6_wave.count gt 0"><set_value name="$es_objobj" exact="$p6_wave.{1}"/></do_if>
+          <set_value name="$es_objective" exact="table[$missioncue = md.cm90_exp_escort_signal.Mission_Host, $step = 3, $action = objective.custom, $customaction = 'Destroy Xenon reinforcements', $object = $es_objobj, $text = 'Destroy the Xenon reinforcement wave (1 L + 3 M)']"/><include_actions ref="Objective_Cast"/>
+          <show_notification text="'Phase 6: first Xenon wave destroyed - reinforcement wave (1 L + 3 M) inbound!'" timeout="12s" priority="9"/>
+          <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE PHASE 6 REINFORCEMENTS active spawned=' + $p6_wave.count + ' age=' + player.age"/>
+          <signal_cue_instantly cue="Schedule_Phase6_Watch" param="event.param"/>
+        </do_if>
+        <do_elseif value="md.$cm90.$escort.$dialoguedone and md.$cm90.$escort.$phase6triggered and $p6_alive == 0 and $p6_reinf_alive == 0">
+          <!-- ALL combat cleared and Mara initial lines finished -> line 16 + real 20km objective in Mission Manager. -->
+          <set_value name="md.$cm90.$escort.$stage" exact="50"/><set_value name="md.$cm90.$escort.$status" exact="'Xenon waves destroyed. Fly within 20 km of Mara (Pilgrim)'"/>
+          <set_value name="$es_pilot" exact="md.$cm90.$escort.$pilgrim.pilot"/><set_value name="$es_line" exact="16"/><set_value name="$es_caption" exact="'CAPTAIN MARA VENN // PILGRIM'"/><include_actions ref="Face_Cast"/>
+          <set_value name="$es_hold" exact="14s"/><do_if value="$exp_result.$holdtime != null"><set_value name="$es_hold" exact="$exp_result.$holdtime"/></do_if>
+          <set_value name="md.$cm90.$escort.$gatefreeage" exact="player.age + $es_hold"/>
+          <set_value name="$es_objective" exact="table[$missioncue = md.cm90_exp_escort_signal.Mission_Host, $step = 4, $action = objective.custom, $customaction = 'Fly within 20 km of Pilgrim', $object = md.$cm90.$escort.$pilgrim, $radius = 20km, $text = 'Fly within 20 km of Mara (Pilgrim)']"/><include_actions ref="Objective_Cast"/>
+          <show_notification text="'Xenons cleared! New objective: Fly within 20 km of Mara (Pilgrim).'" timeout="12s" priority="9"/>
+          <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE COMBAT GATE PASSED stage=45->50 all phase-1 and phase-6 Xenons dead -> line 16 playing (holdtime=' + $es_hold + '), objective Fly within 20 km of Mara set in Mission Manager age=' + player.age"/>
+          <signal_cue_instantly cue="Schedule_Watch" param="event.param"/>
+        </do_elseif>
+        <do_else>
+          <signal_cue_instantly cue="Schedule_Phase6_Watch" param="event.param"/>
+        </do_else>
+      </do_if></do_if>
+    </actions></cue>
+
+    <cue name="Pilgrim_Destroyed" instantiate="true" namespace="this"><conditions><event_object_destroyed/></conditions><actions><do_if value="md.$cm90.$escort? and md.$cm90.$escort.$active and md.$cm90.$escort.$accepted and md.$cm90.$escort.$pilgrim? and event.object == md.$cm90.$escort.$pilgrim"><signal_cue_instantly cue="Scene1_Fail" param="'Pilgrim was destroyed'"/></do_if></actions></cue>
+    <cue name="Scene1_Fail" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions><do_if value="md.$cm90.$escort? and md.$cm90.$escort.$active">
+      <set_value name="md.$cm90.$escort.$active" exact="false"/><set_value name="md.$cm90.$escort.$status" exact="'Mission failed: ' + event.param"/><signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Campaign scene1 failed run=' + md.$cm90.$escort.$runid + ' reason=' + event.param"/>
+      <do_if value="md.$cm90.$escort.$accepted and not md.$cm90.$escort.$testmode"><set_value name="$exp_request" exact="table[$missioncue = md.$cm90.$escort.$missioncue, $type = 'failed', $reason = 'Scene 1 failed: ' + event.param]"/><include_actions ref="md.cm90_exp_mission_complete_tools.Complete"/></do_if>
+      <do_elseif value="md.$cm90.$escort.$actor?"><set_value name="$exp_request" exact="table[$missioncue = md.$cm90.$escort.$missioncue, $actor = md.$cm90.$escort.$actor]"/><include_actions ref="md.cm90_exp_actor_remove_tools.Remove"/></do_elseif>
+      <signal_cue_instantly cue="Cleanup"/>
+    </do_if></actions></cue>
+
+    <cue name="Cleanup" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions><do_if value="md.$cm90.$escort?">
+      <do_if value="md.$cm90.$escort.$missionok"><set_value name="md.$cm90.$escort.$missionok" exact="false"/><set_value name="$exp_request" exact="table[$missioncue = md.cm90_exp_escort_signal.Mission_Host, $type = 'aborted', $reason = 'Scene 1 stopped or cleaned up']"/><include_actions ref="md.cm90_exp_mission_complete_tools.Complete"/></do_if>
+      <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH SCENE cleanup run=' + md.$cm90.$escort.$runid + ' stage=' + md.$cm90.$escort.$stage + ' beat=' + md.$cm90.$escort.$beat + ' ships=' + md.$cm90.$escort.$ships.count + ' age=' + player.age"/>
+      <set_value name="$exp_request" exact="table[$ships = md.$cm90.$escort.$ships]"/><include_actions ref="md.cm90_exp_ceasefire_disarm_tools.Disarm"/>
+      <set_value name="$ms_request" exact="table[$formation = table[$globalceasefire = md.$cm90.$escort.$globalceasefire]]"/><include_actions ref="md.cm90_microscene_terran_and_xenon_together.RestoreCeasefire"/><set_value name="md.$cm90.$escort.$globalceasefire" exact="null"/>
+      <set_value name="$exp_request" exact="table[$objects = md.$cm90.$escort.$ships]"/><include_actions ref="md.cm90_exp_object_remove_tools.Remove"/>
+      <do_if value="md.$cm90.$escort.$noiseactor? and md.$cm90.$escort.$missioncue?"><set_value name="$exp_request" exact="table[$missioncue = md.$cm90.$escort.$missioncue, $actor = md.$cm90.$escort.$noiseactor]"/><include_actions ref="md.cm90_exp_actor_remove_tools.Remove"/></do_if>
+    </do_if></actions></cue>
+
+    <cue name="Abort" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions><do_if value="md.$cm90.$escort? and md.$cm90.$escort.$active">
+      <set_value name="md.$cm90.$escort.$active" exact="false"/><set_value name="md.$cm90.$escort.$status" exact="'Episode stopped'"/><signal_cue_instantly cue="Cleanup"/>
+      <do_if value="md.$cm90.$escort.$missioncue? and md.$cm90.$escort.$accepted and not md.$cm90.$escort.$testmode"><set_value name="$exp_request" exact="table[$missioncue = md.$cm90.$escort.$missioncue, $type = 'aborted', $reason = 'Campaign stopped by player']"/><include_actions ref="md.cm90_exp_mission_complete_tools.Complete"/></do_if>
+      <do_elseif value="md.$cm90.$escort.$missioncue? and not md.$cm90.$escort.$testmode"><set_value name="$exp_request" exact="table[$missioncue = md.$cm90.$escort.$missioncue]"/><include_actions ref="md.cm90_exp_mission_offer_remove_tools.Remove"/></do_elseif>
+      <do_if value="md.$cm90.$escort.$actor? and md.$cm90.$escort.$missioncue?"><set_value name="$exp_request" exact="table[$missioncue = md.$cm90.$escort.$missioncue, $actor = md.$cm90.$escort.$actor]"/><include_actions ref="md.cm90_exp_actor_remove_tools.Remove"/></do_if>
+    </do_if></actions></cue>
+  </cues>
+</mdscript>

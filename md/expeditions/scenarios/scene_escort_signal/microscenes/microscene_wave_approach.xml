@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Microscene 10 (id = wave_approach): Variant 2 spawn + coordinated formation ingress.
+  Spawns 1x Xenon H (L) + 3x Xenon B (M) at 32 km ahead of the player in an exact diamond wedge (no safepos scatter),
+  facing the player, with a jump-in flash on the leader. After a 3s hold it flies a 27 km leg to a rally point
+  5 km ahead of the player along PARALLEL per-ship slots (noboost=false allows fast boost/travel transit).
+  Polls geometry every 2s (slot error, wing separation, elapsed time) until arrival, then holds slots for inspection.
+-->
+<mdscript name="cm90_microscene_wave_approach" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Spawn_Exact"><actions>
+      <!-- Input: $wa_macro, $wa_name, $wa_spos ; Output: $wa_ship -->
+      <set_value name="$exp_request" exact="table[$macro = $wa_macro, $factionid = 'xenon', $sector = player.sector, $position = $wa_spos, $lookat = player.ship, $hold = true]"/>
+      <include_actions ref="md.cm90_exp_ship_exact_tools.Create"/>
+      <set_value name="$wa_ship" exact="$exp_result.$ship"/>
+      <do_if value="$exp_result.$ok">
+        <set_value name="$exp_request" exact="table[$object = $wa_ship, $name = $wa_name]"/><include_actions ref="md.cm90_exp_name_tools.Set"/>
+      </do_if>
+      <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO wave_approach spawn_one name=' + $wa_name + ' ok=' + $exp_result.$ok + ' error=' + $exp_result.$error + ' ship=' + $wa_ship + ' wanted=' + $wa_spos + ' actual=' + (if $wa_ship != null then $wa_ship.position else null) + ' age=' + player.age"/>
+    </actions></library>
+
+    <cue name="Start" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <signal_cue_instantly cue="Stop"/>
+      <set_value name="md.$cm90.$micro.$waveseq" exact="md.$cm90.$micro.$waveseq + 1"/>
+      <set_value name="$wa_run" exact="md.$cm90.$micro.$waveseq"/>
+      <set_value name="$spawnkm" exact="32"/>
+      <do_if value="event.param.$dist?"><do_if value="event.param.$dist != null"><do_if value="event.param.$dist gt 20"><set_value name="$spawnkm" exact="event.param.$dist"/></do_if></do_if></do_if>
+      <set_value name="$spawnm" exact="$spawnkm * 1km"/>
+      <set_value name="$headrot" exact="player.ship.rotation"/>
+      <set_value name="$originpos" exact="player.ship.position"/>
+      <transform_position name="$rallypos" refposition="$originpos" refrotation="$headrot"><position z="5km"/></transform_position>
+
+      <!-- Wedge slot offsets relative to leader (local frame heading = headrot at Start). -->
+      <set_value name="$o1" exact="table[$x = 0m, $y = 0m, $z = 0m]"/>
+      <set_value name="$o2" exact="table[$x = -650m, $y = 80m, $z = -250m]"/>
+      <set_value name="$o3" exact="table[$x = 650m, $y = -80m, $z = -250m]"/>
+      <set_value name="$o4" exact="table[$x = 0m, $y = 0m, $z = -500m]"/>
+      <set_value name="$offsets" exact="[$o1, $o2, $o3, $o4]"/>
+
+      <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO wave_approach Start run=' + $wa_run + ' spawnkm=' + $spawnkm + ' rallykm=5 playerpos=' + $originpos + ' rallypos=' + $rallypos + ' age=' + player.age"/>
+
+      <transform_position name="$wa_spos" refposition="$originpos" refrotation="$headrot"><position x="$o1.$x" y="$o1.$y" z="$o1.$z + $spawnm"/></transform_position>
+      <set_value name="$wa_macro" exact="macro.ship_xen_l_terraformer_01_a_macro"/><set_value name="$wa_name" exact="'Wave Lead H'"/>
+      <include_actions ref="md.cm90_microscene_wave_approach.Spawn_Exact"/><set_value name="$s1" exact="$wa_ship"/>
+
+      <transform_position name="$wa_spos" refposition="$originpos" refrotation="$headrot"><position x="$o2.$x" y="$o2.$y" z="$o2.$z + $spawnm"/></transform_position>
+      <set_value name="$wa_macro" exact="macro.ship_xen_m_corvette_01_a_macro"/><set_value name="$wa_name" exact="'Wave B1'"/>
+      <include_actions ref="md.cm90_microscene_wave_approach.Spawn_Exact"/><set_value name="$s2" exact="$wa_ship"/>
+
+      <transform_position name="$wa_spos" refposition="$originpos" refrotation="$headrot"><position x="$o3.$x" y="$o3.$y" z="$o3.$z + $spawnm"/></transform_position>
+      <set_value name="$wa_macro" exact="macro.ship_xen_m_corvette_01_a_macro"/><set_value name="$wa_name" exact="'Wave B2'"/>
+      <include_actions ref="md.cm90_microscene_wave_approach.Spawn_Exact"/><set_value name="$s3" exact="$wa_ship"/>
+
+      <transform_position name="$wa_spos" refposition="$originpos" refrotation="$headrot"><position x="$o4.$x" y="$o4.$y" z="$o4.$z + $spawnm"/></transform_position>
+      <set_value name="$wa_macro" exact="macro.ship_xen_m_corvette_01_a_macro"/><set_value name="$wa_name" exact="'Wave B3'"/>
+      <include_actions ref="md.cm90_microscene_wave_approach.Spawn_Exact"/><set_value name="$s4" exact="$wa_ship"/>
+
+      <set_value name="$ships" exact="[]"/>
+      <do_if value="$s1 != null"><do_if value="$s1.exists"><append_to_list name="$ships" exact="$s1"/></do_if></do_if>
+      <do_if value="$s2 != null"><do_if value="$s2.exists"><append_to_list name="$ships" exact="$s2"/></do_if></do_if>
+      <do_if value="$s3 != null"><do_if value="$s3.exists"><append_to_list name="$ships" exact="$s3"/></do_if></do_if>
+      <do_if value="$s4 != null"><do_if value="$s4.exists"><append_to_list name="$ships" exact="$s4"/></do_if></do_if>
+
+      <do_if value="$s1 != null"><do_if value="$s1.exists">
+        <add_effect object="$s1.zone" effect="'jump_jumpin_capship'"><position object="$s1"/></add_effect>
+      </do_if></do_if>
+
+      <set_value name="md.$cm90.$micro.$waveapp" exact="table[$active = true, $polling = true, $runid = $wa_run, $ships = $ships, $offsets = $offsets, $rally = $rallypos, $headrot = $headrot, $origin = $originpos, $spawnm = $spawnm, $slots = [], $launched = false, $launchage = player.age, $arrived = false]"/>
+      <do_if value="$ships.count != 4">
+        <set_value name="md.$cm90.$micro.$active" exact="false"/>
+        <set_value name="md.$cm90.$micro.$status" exact="'wave_approach spawn incomplete: ' + $ships.count + '/4 ships'"/>
+        <signal_cue_instantly cue="Stop"/>
+      </do_if>
+      <do_else>
+        <set_value name="md.$cm90.$micro.$status" exact="'Variant 2 wave spawned 32 km ahead in wedge (holding 3s before formation run)'"/>
+        <signal_cue_instantly cue="Schedule_Launch" param="$wa_run"/>
+      </do_else>
+    </actions></cue>
+
+    <cue name="Schedule_Launch" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><delay exact="3s"/><actions>
+      <do_if value="md.$cm90.$micro.$waveapp != null">
+        <do_if value="md.$cm90.$micro.$waveapp.$active and md.$cm90.$micro.$waveapp.$runid == event.param">
+          <set_value name="$st" exact="md.$cm90.$micro.$waveapp"/>
+          <set_value name="$exp_request" exact="table[$ships = $st.$ships, $sector = player.sector, $rally = $st.$rally, $rotation = $st.$headrot, $offsets = $st.$offsets, $noboost = false]"/>
+          <include_actions ref="md.cm90_exp_group_approach_tools.Approach"/>
+          <do_if value="$exp_result.$ok">
+            <set_value name="md.$cm90.$micro.$waveapp.$slots" exact="$exp_result.$slots"/>
+            <set_value name="md.$cm90.$micro.$waveapp.$launchage" exact="player.age"/>
+            <set_value name="md.$cm90.$micro.$waveapp.$launched" exact="true"/>
+            <set_value name="md.$cm90.$micro.$status" exact="'Variant 2 wave IN TRANSIT: 4 Xenons flying parallel formation slots to 5 km ahead of player'"/>
+            <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO wave_approach LAUNCH ok=true slots=' + $exp_result.$slots.count + ' launchage=' + player.age"/>
+            <signal_cue_instantly cue="Schedule_Poll" param="event.param"/>
+          </do_if>
+          <do_else>
+            <set_value name="md.$cm90.$micro.$status" exact="'Variant 2 wave launch failed: ' + $exp_result.$error"/>
+            <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO wave_approach LAUNCH FAILED error=' + $exp_result.$error"/>
+          </do_else>
+        </do_if>
+      </do_if>
+    </actions></cue>
+
+    <cue name="Schedule_Poll" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><delay exact="2s"/><actions>
+      <do_if value="md.$cm90.$micro.$waveapp != null">
+        <do_if value="md.$cm90.$micro.$waveapp.$active and md.$cm90.$micro.$waveapp.$polling and md.$cm90.$micro.$waveapp.$runid == event.param">
+          <signal_cue_instantly cue="Poll" param="event.param"/>
+        </do_if>
+      </do_if>
+    </actions></cue>
+
+    <cue name="Poll" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <do_if value="md.$cm90.$micro.$waveapp != null">
+        <do_if value="md.$cm90.$micro.$waveapp.$active and md.$cm90.$micro.$waveapp.$polling and md.$cm90.$micro.$waveapp.$runid == event.param">
+          <set_value name="$st" exact="md.$cm90.$micro.$waveapp"/>
+          <set_value name="$ships" exact="$st.$ships"/><set_value name="$slots" exact="$st.$slots"/>
+          <set_value name="$elapsed" exact="player.age - $st.$launchage"/>
+          <set_value name="$leader" exact="$ships.{1}"/>
+          <set_value name="$ldist" exact="999km"/>
+          <do_if value="$leader != null"><do_if value="$leader.exists"><set_value name="$ldist" exact="$leader.distanceto.{$st.$rally}"/></do_if></do_if>
+          <set_value name="$line" exact="'HIGH MICRO wave_approach Poll t=' + $elapsed + ' leadRallyDist=' + $ldist + ' ships=' + $ships.count"/>
+          <set_value name="$idx" exact="0"/>
+          <do_for_each name="$sh" in="$ships">
+            <set_value name="$idx" exact="$idx + 1"/>
+            <do_if value="$sh != null">
+              <do_if value="$sh.exists">
+                <set_value name="$sd" exact="-1km"/><set_value name="$sep" exact="-1km"/>
+                <do_if value="$idx le $slots.count"><set_value name="$sd" exact="$sh.distanceto.{$slots.{$idx}}"/></do_if>
+                <do_if value="$leader != null"><do_if value="$leader.exists"><set_value name="$sep" exact="$sh.distanceto.{$leader}"/></do_if></do_if>
+                <set_value name="$line" exact="$line + ' | s' + $idx + ' sloterr=' + $sd + ' sepLead=' + $sep + ' pos=' + $sh.position + ' ord=' + $sh.order"/>
+              </do_if>
+            </do_if>
+          </do_for_each>
+          <signal_cue_instantly cue="md.cm90_window.LogFile" param="$line"/>
+          <do_if value="$ldist le 8km or $elapsed gt 75s">
+            <set_value name="md.$cm90.$micro.$waveapp.$polling" exact="false"/>
+            <set_value name="md.$cm90.$micro.$waveapp.$arrived" exact="$ldist le 8km"/>
+            <set_value name="md.$cm90.$micro.$status" exact="'Variant 2 wave run complete: leadRallyDist=' + $ldist + ' time=' + $elapsed + ' - ships hold final slots for inspection'"/>
+            <show_notification text="'Variant 2 wave run finished. Lead distance to rally: ' + $ldist + '. Check formation 5 km ahead.'" timeout="10s" priority="8"/>
+            <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO wave_approach ARRIVAL END leadRallyDist=' + $ldist + ' elapsed=' + $elapsed + ' arrived=' + ($ldist le 8km)"/>
+          </do_if>
+          <do_else><signal_cue_instantly cue="Schedule_Poll" param="event.param"/></do_else>
+        </do_if>
+      </do_if>
+    </actions></cue>
+
+    <cue name="Stop" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <do_if value="md.$cm90.$micro.$waveapp != null">
+        <set_value name="$st" exact="md.$cm90.$micro.$waveapp"/>
+        <set_value name="md.$cm90.$micro.$waveapp" exact="null"/>
+        <set_value name="$st.$active" exact="false"/><set_value name="$st.$polling" exact="false"/>
+        <set_value name="$exp_request" exact="table[$objects = $st.$ships]"/><include_actions ref="md.cm90_exp_object_remove_tools.Remove"/>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO wave_approach Stop removed=' + $exp_result.$count + ' age=' + player.age"/>
+      </do_if>
+    </actions></cue>
+  </cues>
+</mdscript>

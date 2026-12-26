@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Restores normal local relation behaviour for every surviving registered ship. -->
+<mdscript name="cm90_exp_ceasefire_disarm_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues><library name="Disarm"><actions>
+    <set_value name="$cd_req" exact="$exp_request"/><set_value name="$cd_count" exact="0"/>
+    <do_if value="$cd_req.$ships?"><do_for_each name="$cd_ship" in="$cd_req.$ships"><do_if value="$cd_ship? and $cd_ship.exists">
+      <cease_fire object="$cd_ship"/><set_object_relation_behaviour object="$cd_ship" disable="false"/><set_value name="$cd_count" operation="add"/>
+      <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool ceasefire.disarm object=' + $cd_ship + ' pos=' + $cd_ship.position + ' owner=' + $cd_ship.owner"/>
+    </do_if></do_for_each></do_if>
+    <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool ceasefire.disarm restored=' + $cd_count"/>
+    <set_value name="$exp_result" exact="table[$tool = 'ceasefire.disarm', $version = 1, $ok = true, $error = '', $count = $cd_count]"/>
+  </actions></library></cues>
+</mdscript>

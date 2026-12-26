@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions tool: watchdog that re-applies hold.station to ships knocked out of the Wait hold order
+  (e.g. faction job AI replacing Wait with Patrol, or combat interrupts). Logs order id and position each pass.
+  Contract v1, synchronous include_actions ref="md.cm90_exp_hold_check_tools.Enforce".
+  Input $exp_request = table[$ships]
+  Output $exp_result = table[$tool, $version, $ok, $error, $checked, $reapplied]
+-->
+<mdscript name="cm90_exp_hold_check_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Enforce">
+      <actions>
+        <set_value name="$hc_req" exact="$exp_request"/>
+        <set_value name="$hc_checked" exact="0"/><set_value name="$hc_reapplied" exact="0"/><set_value name="$hc_error" exact="''"/>
+        <do_if value="not $hc_req.$ships?"><set_value name="$hc_error" exact="'ships_required'"/></do_if>
+        <do_else>
+          <do_for_each name="$hc_s" in="$hc_req.$ships">
+            <do_if value="$hc_s != null">
+              <do_if value="$hc_s.exists">
+                <set_value name="$hc_checked" operation="add"/>
+                <set_value name="$hc_oid" exact="none"/>
+                <do_if value="$hc_s.order != null"><set_value name="$hc_oid" exact="$hc_s.order.id"/></do_if>
+                <do_if value="$hc_oid != 'Wait'">
+                  <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool hold.enforce REAPPLY ship=' + $hc_s + ' name=' + $hc_s.knownname + ' hadorder=' + $hc_oid + ' pos=' + $hc_s.position + ' age=' + player.age"/>
+                  <set_value name="$exp_request" exact="table[$ships = [$hc_s]]"/>
+                  <include_actions ref="md.cm90_exp_hold_station_tools.Hold"/>
+                  <set_value name="$hc_reapplied" operation="add"/>
+                </do_if>
+              </do_if>
+            </do_if>
+          </do_for_each>
+        </do_else>
+        <set_value name="$exp_result" exact="table[$tool = 'hold.enforce', $version = 1, $ok = $hc_error == '', $error = $hc_error, $checked = $hc_checked, $reapplied = $hc_reapplied]"/>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

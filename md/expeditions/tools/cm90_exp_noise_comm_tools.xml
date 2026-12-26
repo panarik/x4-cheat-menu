@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Noise-only Xenon monitor window; speech is issued by the caller on event_cutscene_ready. -->
+<mdscript name="cm90_exp_noise_comm_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues><library name="Transmit"><actions>
+    <set_value name="$nc_req" exact="$exp_request"/><set_value name="$nc_ccid" exact="null"/><set_value name="$nc_error" exact="''"/>
+    <set_value name="$nc_line" exact="if $nc_req.$line? then $nc_req.$line else null"/><set_value name="$nc_page" exact="if $nc_req.$page? then $nc_req.$page else null"/><do_if value="not $nc_page?"><set_value name="$nc_page" exact="359501"/></do_if>
+    <set_value name="$nc_caption" exact="'XENON // UNKNOWN ORIGIN'"/>
+    <do_if value="not $nc_req.$actor?"><set_value name="$nc_error" exact="'actor_unavailable'"/></do_if>
+    <do_elseif value="not $nc_req.$line?"><set_value name="$nc_error" exact="'line_required'"/></do_elseif>
+    <do_else>
+      <set_value name="$nc_caption" exact="'XENON // UNKNOWN ORIGIN' + '
+' + readtext.{$nc_page}.{$nc_line}"/>
+      <play_cutscene result="$nc_ccid" key="'ShowNoise'" targetmonitor="true" timeout="14s" caption="$nc_caption" sound="'notification_conversationstart'"><param name="npcref" object="$nc_req.$actor"/></play_cutscene>
+    </do_else>
+    <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool comm.noise ok=' + ($nc_error == '') + ' error=' + $nc_error + ' actor=' + $nc_req.$actor + ' line=' + $nc_req.$line + ' page=' + $nc_page + ' cutscene=' + $nc_ccid + ' age=' + player.age"/>
+    <set_value name="$exp_result" exact="table[$tool = 'comm.noise', $version = 2, $ok = $nc_error == '', $error = $nc_error, $cutsceneid = $nc_ccid, $line = $nc_line, $page = $nc_page]"/>
+  </actions></library></cues>
+</mdscript>

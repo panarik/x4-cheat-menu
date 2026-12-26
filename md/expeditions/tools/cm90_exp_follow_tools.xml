@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions formation-escort tool v2. Keeps tool name Follow for callers.
+  Uses vanilla Escort order (not loose Follow) with tight formationparam and commander link.
+  Verified against Escort order AIS params in 08.dat and gm_escort.xml / gmc_supervised_mining.xml.
+  Input: $exp_request = table[$ship, $target, $formation = formationshape.wshape, $spacing = 400m]
+  Output: $exp_result = table[$tool, $version = 2, $ok, $error, $ship, $order]
+-->
+<mdscript name="cm90_exp_follow_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Follow">
+      <actions>
+        <set_value name="$fo_req" exact="$exp_request"/>
+        <set_value name="$fo_error" exact="''"/><set_value name="$fo_order" exact="null"/>
+        <set_value name="$fo_form" exact="formationshape.wshape"/><do_if value="$fo_req.$formation?"><do_if value="$fo_req.$formation != null"><set_value name="$fo_form" exact="$fo_req.$formation"/></do_if></do_if>
+        <set_value name="$fo_space" exact="400m"/><do_if value="$fo_req.$spacing?"><do_if value="$fo_req.$spacing != null"><set_value name="$fo_space" exact="$fo_req.$spacing"/></do_if></do_if>
+        <do_if value="$fo_req.$ship == null"><set_value name="$fo_error" exact="'ship_unavailable'"/></do_if>
+        <do_elseif value="not $fo_req.$ship.exists"><set_value name="$fo_error" exact="'ship_unavailable'"/></do_elseif>
+        <do_elseif value="$fo_req.$target == null"><set_value name="$fo_error" exact="'follow_target_unavailable'"/></do_elseif>
+        <do_elseif value="not $fo_req.$target.exists"><set_value name="$fo_error" exact="'follow_target_unavailable'"/></do_elseif>
+        <do_else>
+          <set_object_commander object="$fo_req.$ship" commander="$fo_req.$target"/>
+          <cancel_all_orders object="$fo_req.$ship"/>
+          <create_order name="$fo_order" object="$fo_req.$ship" id="'Escort'" default="true">
+            <param name="target" value="$fo_req.$target"/>
+            <param name="formation" value="$fo_form"/>
+            <param name="formationparam" value="$fo_space"/>
+            <param name="overrideformationskill" value="true"/>
+            <param name="pursuedistance" value="1km"/>
+          </create_order>
+        </do_else>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool ship.follow v2 escort-formation ok=' + ($fo_error == '') + ' error=' + $fo_error + ' ship=' + $fo_req.$ship + ' target=' + $fo_req.$target + ' form=' + $fo_form + ' spacing=' + $fo_space"/>
+        <set_value name="$exp_result" exact="table[$tool = 'ship.follow', $version = 2, $ok = $fo_error == '', $error = $fo_error, $ship = $fo_req.$ship, $order = $fo_order]"/>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

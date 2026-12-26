@@ -73,7 +73,7 @@
 		<t id="9020">Previous</t>
 		<t id="9021">LOG</t>
 		<t id="9030">Player preset</t>
-		<t id="9031">Auto from found modules</t>
+		<t id="9031">Auto: mixed modules</t>
 		<t id="9032">Fitting</t>
 		<t id="9033">Author preset</t>
 		<t id="9034">Step 1: Size</t>
@@ -81,7 +81,32 @@
 		<t id="9036">Step 3: Owner</t>
 		<t id="9037">Player</t>
 		<t id="9038">Step 4: Choose ship modules</t>
-		<t id="9039">Step 5: Choose quantity of ships</t>
+		<t id="9039">Step 8: Choose quantity of ships</t>
+		<t id="9040">Auto: guns only, no missiles</t>
+		<t id="9041">Auto: missile ship</t>
+		<t id="9042">Step 5: Choose crew</t>
+		<t id="9044">All service crew (default)</t>
+		<t id="9045">Half marines</t>
+		<t id="9046">Step 6: Upgrades</t>
+		<t id="9047">Chassis mod</t>
+		<t id="9048">Engine mod</t>
+		<t id="9049">Shield mod</t>
+		<t id="9050">Weapon mod</t>
+		<t id="9051">No mod</t>
+		<t id="9052">Basic</t>
+		<t id="9053">Advanced</t>
+		<t id="9054">Exceptional</t>
+		<t id="9055">Step 7: Cargo hold</t>
+		<t id="9056">No cargo fill</t>
+		<t id="9057">Fill 50% of shipyard storage plan</t>
+		<t id="9058">No drones</t>
+		<t id="9059">Full drone bays (all compatible drones)</t>
+		<t id="9060">Select ship type</t>
+		<t id="9061">Options</t>
+		<t id="9062">BUILD</t>
+		<t id="9063">Quantity</t>
+		<t id="9064">BUILD spawns with current settings</t>
+		<t id="9065">100% of shipyard storage plan</t>
 
 	</page>
 	<page id="357424" voice="no">
@@ -157,5 +182,31 @@
 		<t id="38">Radar</t>
 		<t id="39">Venture</t>
 		<t id="40">Other</t>
+	</page>
+
+	<page id="359500"  voice="no">
+        <t id="1">This is the enemy fleet commander. You have entered restricted space - surrender your ship or be destroyed.</t>
+        <t id="2">All weapons hot. Do not let them reach the gates!</t>
+        <t id="3">Reinforcements are on top of you. Nobody is leaving this sector alive.</t>
+        <t id="4">Research expedition to all ships: our missing crew left a signal in the abandoned relay. Escort us there and keep our ship intact.</t>
+        <t id="5">That transmission belongs to us, researcher. Break off your escort and perhaps you will live to see another system.</t>
+        <t id="6">Decoding has started. The signal contains coordinates near the broken gates. Hold off the attackers - we need twenty seconds!</t>
+	</page>
+	<page id="359501" voice="no">
+		<t id="1">Echo One, the machines are still inside our formation. Request permission to break off.</t>
+		<t id="2">Denied. Weapons stay cold. They are answering the carrier, not us.</t>
+		<t id="3">They acknowledged the second handshake. Terran navigation does not list that response.</t>
+		<t id="4">That is why we are here. Increase the survey carrier. Same Pilgrim authentication key.</t>
+		<t id="5">SURVEY CARRIER: AUTHENTICATED. TERRAN AUTHORITY CHAIN: ACCEPTED.</t>
+		<t id="6">NETWORK ACCESS REQUEST: FORWARDED.</t>
+		<t id="7">We have a network response. Command will want the recording.</t>
+		<t id="8">Command gets the recording. Ward gets the version cleared for him. Echo group, cease transmission. We were never here.</t>
+		<t id="9">Unidentified pilot, this is Captain Mara Venn of the survey vessel Pilgrim. If you followed that signal, you were not following me. My crew never transmitted it.</t>
+		<t id="10">That was my escort's authentication carrier. Someone took it from dead ships and taught the machines to answer it.</t>
+		<t id="11">We recorded a machine transmission at the edge of a dead gate. It was not a distress call. It was a command - and something ancient answered.</t>
+		<t id="12">The original handshake matches the carrier Kade replayed. Pilgrim holds the complete recording and my dead escorts' flight recorders.</t>
+		<t id="13">The Xenon are not merely passing through the network anymore. They are learning how to ask it for permission. And somebody flying Terran colours already knows the words.</t>
+		<t id="14">My engines are burning hotter than my navigation computer can forgive. I need an escort before our shadow catches up.</t>
+		<t id="15">You chose us over their withdrawal. Understood, pilot: you are flight lead. Stay close and keep those machines off Pilgrim.</t>
 	</page>
 </language>

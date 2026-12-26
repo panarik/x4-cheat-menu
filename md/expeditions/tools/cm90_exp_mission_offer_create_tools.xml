@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions mission offer creation tool v1.
+  include_actions ref="md.cm90_exp_mission_offer_create_tools.Create"
+  Input: $exp_request = table[$missioncue, $actor, $name, $description, $type = missiontype.plot,
+                              $faction = faction.player, $opposingfaction, $difficulty = level.medium,
+                              $abortable = false,
+                              $briefing = table[$step = 1, $action, $text, $customaction,
+                                                $object OR $group, $offset, $radius = 25km]]
+         $missioncue must be a real cue reference, normally this, never a string.
+         This creates a native Mission Manager offer, not an active mission.
+  Output: $exp_result = table[$tool, $version, $ok, $error, $missioncue, $step]
+-->
+<mdscript name="cm90_exp_mission_offer_create_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Create">
+      <actions>
+        <set_value name="$oc_req" exact="$exp_request"/>
+        <set_value name="$oc_error" exact="''"/>
+        <set_value name="$oc_step" exact="null"/>
+        <do_if value="not $oc_req.$type?"><set_value name="$oc_req.$type" exact="missiontype.plot"/></do_if>
+        <do_if value="not $oc_req.$description?"><set_value name="$oc_req.$description" exact="''"/></do_if>
+        <do_if value="not $oc_req.$faction?"><set_value name="$oc_req.$faction" exact="faction.player"/></do_if>
+        <do_if value="not $oc_req.$opposingfaction?"><set_value name="$oc_req.$opposingfaction" exact="null"/></do_if>
+        <do_if value="not $oc_req.$difficulty?"><set_value name="$oc_req.$difficulty" exact="level.medium"/></do_if>
+        <do_if value="not $oc_req.$abortable?"><set_value name="$oc_req.$abortable" exact="false"/></do_if>
+
+        <do_if value="not $oc_req.$missioncue?"><set_value name="$oc_error" exact="'mission_cue_missing'"/></do_if>
+        <do_elseif value="not $oc_req.$actor?"><set_value name="$oc_error" exact="'mission_actor_missing'"/></do_elseif>
+        <do_elseif value="not $oc_req.$name? or $oc_req.$name == ''"><set_value name="$oc_error" exact="'mission_name_missing'"/></do_elseif>
+        <do_elseif value="$oc_req.$briefing? and (not $oc_req.$briefing.$object? and not $oc_req.$briefing.$group? or $oc_req.$briefing.$object? and $oc_req.$briefing.$group?)"><set_value name="$oc_error" exact="'briefing_exactly_one_target_required'"/></do_elseif>
+        <do_elseif value="$oc_req.$briefing? and not $oc_req.$briefing.$action?"><set_value name="$oc_error" exact="'briefing_action_missing'"/></do_elseif>
+        <do_elseif value="$oc_req.$briefing? and $oc_req.$briefing.$action == objective.custom and not $oc_req.$briefing.$customaction?"><set_value name="$oc_error" exact="'briefing_customaction_missing'"/></do_elseif>
+        <do_else>
+          <do_if value="not $oc_req.$briefing?">
+            <create_offer cue="$oc_req.$missioncue" actor="$oc_req.$actor" name="$oc_req.$name" description="$oc_req.$description" type="$oc_req.$type" faction="$oc_req.$faction" opposingfaction="$oc_req.$opposingfaction" difficulty="$oc_req.$difficulty" abortable="$oc_req.$abortable"/>
+          </do_if>
+          <do_else>
+            <set_value name="$oc_briefing" exact="$oc_req.$briefing"/>
+            <do_if value="not $oc_briefing.$step?"><set_value name="$oc_briefing.$step" exact="1"/></do_if>
+            <do_if value="not $oc_briefing.$text?"><set_value name="$oc_briefing.$text" exact="''"/></do_if>
+            <do_if value="not $oc_briefing.$customaction?"><set_value name="$oc_briefing.$customaction" exact="''"/></do_if>
+            <do_if value="not $oc_briefing.$offset?"><set_value name="$oc_briefing.$offset" exact="null"/></do_if>
+            <do_if value="not $oc_briefing.$radius?"><set_value name="$oc_briefing.$radius" exact="25km"/></do_if>
+            <set_value name="$oc_step" exact="$oc_briefing.$step"/>
+            <do_if value="$oc_briefing.$object?">
+              <create_offer cue="$oc_req.$missioncue" actor="$oc_req.$actor" name="$oc_req.$name" description="$oc_req.$description" type="$oc_req.$type" faction="$oc_req.$faction" opposingfaction="$oc_req.$opposingfaction" difficulty="$oc_req.$difficulty" abortable="$oc_req.$abortable">
+                <briefing>
+                  <objective step="$oc_briefing.$step" action="$oc_briefing.$action" customaction="$oc_briefing.$customaction" text="$oc_briefing.$text" object="$oc_briefing.$object" offset="$oc_briefing.$offset" radius="$oc_briefing.$radius" showunknownpath="true"/>
+                </briefing>
+              </create_offer>
+            </do_if>
+            <do_else>
+              <create_offer cue="$oc_req.$missioncue" actor="$oc_req.$actor" name="$oc_req.$name" description="$oc_req.$description" type="$oc_req.$type" faction="$oc_req.$faction" opposingfaction="$oc_req.$opposingfaction" difficulty="$oc_req.$difficulty" abortable="$oc_req.$abortable">
+                <briefing>
+                  <objective step="$oc_briefing.$step" action="$oc_briefing.$action" customaction="$oc_briefing.$customaction" text="$oc_briefing.$text" group="$oc_briefing.$group" offset="$oc_briefing.$offset" radius="$oc_briefing.$radius" showunknownpath="true"/>
+                </briefing>
+              </create_offer>
+            </do_else>
+          </do_else>
+        </do_else>
+        <set_value name="$oc_hasoffer" exact="false"/>
+        <do_if value="$oc_error == ''">
+          <set_value name="$oc_hasoffer" exact="$oc_req.$missioncue.hasmissionoffer"/>
+          <do_if value="not $oc_hasoffer"><set_value name="$oc_error" exact="'offer_not_registered'"/></do_if>
+        </do_if>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool mission.offer.create ok=' + ($oc_error == '') + ' error=' + $oc_error + ' cue=' + $oc_req.$missioncue + ' hasoffer=' + $oc_hasoffer + ' actor=' + $oc_req.$actor + ' actor.exists=' + (if $oc_req.$actor? then $oc_req.$actor.exists else false) + ' step=' + $oc_step"/>
+        <set_value name="$exp_result" exact="table[$tool = 'mission.offer.create', $version = 2, $ok = $oc_error == '', $error = $oc_error, $missioncue = $oc_req.$missioncue, $hasoffer = $oc_hasoffer, $step = $oc_step]"/>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

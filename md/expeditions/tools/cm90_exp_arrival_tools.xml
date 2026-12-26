@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions arrival check tool v2. Synchronous predicate for a scenario-owned polling loop.
+  include_actions ref="md.cm90_exp_arrival_tools.Check"
+  Input: $exp_request = table[$target OR ($position and $sector),
+                              $approachobject = player.entity, $distance = 27km]
+  Output: $exp_result = table[$tool, $version, $ok, $error, $arrived, $target, $position]
+-->
+<mdscript name="cm90_exp_arrival_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Check">
+      <actions>
+        <set_value name="$ar_req" exact="$exp_request"/>
+        <set_value name="$ar_error" exact="''"/>
+        <set_value name="$ar_arrived" exact="false"/>
+        <do_if value="not $ar_req.$approachobject?"><set_value name="$ar_req.$approachobject" exact="player.entity"/></do_if>
+        <do_if value="not $ar_req.$distance?"><set_value name="$ar_req.$distance" exact="27km"/></do_if>
+        <do_if value="not $ar_req.$target? and not $ar_req.$position?"><set_value name="$ar_error" exact="'arrival_target_unavailable'"/></do_if>
+        <do_elseif value="$ar_req.$target? and not $ar_req.$target.exists"><set_value name="$ar_error" exact="'arrival_target_unavailable'"/></do_elseif>
+        <do_elseif value="$ar_req.$position? and (not $ar_req.$sector? or not $ar_req.$sector.exists)"><set_value name="$ar_error" exact="'arrival_sector_unavailable'"/></do_elseif>
+        <do_elseif value="not $ar_req.$approachobject? or not $ar_req.$approachobject.exists"><set_value name="$ar_error" exact="'arrival_object_unavailable'"/></do_elseif>
+        <do_else>
+          <do_if value="$ar_req.$target?">
+            <do_if value="$ar_req.$approachobject.sector == $ar_req.$target.sector and $ar_req.$approachobject.distanceto.{$ar_req.$target} le $ar_req.$distance">
+              <set_value name="$ar_arrived" exact="true"/>
+            </do_if>
+          </do_if>
+          <do_else>
+            <do_if value="$ar_req.$approachobject.sector == $ar_req.$sector and $ar_req.$approachobject.distanceto.{$ar_req.$position} le $ar_req.$distance">
+              <set_value name="$ar_arrived" exact="true"/>
+            </do_if>
+          </do_else>
+        </do_else>
+        <set_value name="$ar_sector" exact="null"/><do_if value="$ar_req.$sector?"><set_value name="$ar_sector" exact="$ar_req.$sector"/></do_if>
+        <set_value name="$ar_position" exact="null"/><do_if value="$ar_req.$position?"><set_value name="$ar_position" exact="$ar_req.$position"/></do_if>
+        <set_value name="$ar_target" exact="null"/><do_if value="$ar_req.$target?"><set_value name="$ar_target" exact="$ar_req.$target"/></do_if>
+        <do_if value="$ar_error != '' or $ar_arrived">
+          <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool arrival.check ok=' + ($ar_error == '') + ' error=' + $ar_error + ' arrived=' + $ar_arrived + ' sector=' + $ar_sector + ' position=' + $ar_position"/>
+        </do_if>
+        <set_value name="$exp_result" exact="table[$tool = 'arrival.check', $version = 2, $ok = $ar_error == '', $error = $ar_error, $arrived = $ar_arrived, $target = $ar_target, $position = $ar_position]"/>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

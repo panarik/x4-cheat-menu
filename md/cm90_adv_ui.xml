@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Expeditions view. Reads model state and paints; never writes or refreshes. -->
+<mdscript name="cm90_adv_ui" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+	<cues>
+		<cue name="Paint" instantiate="true" namespace="this">
+			<conditions><event_cue_signalled/></conditions>
+			<actions>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[$col = 2, $colSpan = 3, $halign = 'left', $fontsize = 13, $text = 'Expeditions']"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $bgColor = 'Color.table_row_highlight', $onClick = md.cm90_adv_ui_model.On_Start, $text = table[$text = 'START EXPEDITION: ' + md.$cm90.$advui.$label, $halign = 'center']]"/>
+
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[$col = 2, $colSpan = 3, $text = 'Select variant (selection only — START launches it):']"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $echo = 'test', $onClick = md.cm90_adv_ui_model.On_Pick, $text = table[$text = '1. Test contact (one enemy + Betty + face comm EN)', $halign = 'left']]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $echo = 'escort', $onClick = md.cm90_adv_ui_model.On_Pick, $text = table[$text = '2. Episode 1: Escort the Signal (story mission)', $halign = 'left']]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $echo = 'pirate', $onClick = md.cm90_adv_ui_model.On_Pick, $text = table[$text = '3. Pirate Raid (3 waves)', $halign = 'left']]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $echo = 'xenon', $onClick = md.cm90_adv_ui_model.On_Pick, $text = table[$text = '4. Xenon Incursion (3 waves)', $halign = 'left']]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $echo = 'khaak', $onClick = md.cm90_adv_ui_model.On_Pick, $text = table[$text = '5. Khaak Swarm (3 waves)', $halign = 'left']]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $echo = 'terran', $onClick = md.cm90_adv_ui_model.On_Pick, $text = table[$text = '6. Terran Strike Force (3 waves)', $halign = 'left']]"/>
+
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[$col = 2, $colSpan = 3, $text = 'Act tests — full native story flow (click to run):']"/>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $echo = 'episode1', $onClick = md.cm90_adv_ui_model.On_Act, $text = table[$text = 'Episode 1: The Signal Beneath the Static (full act)', $halign = 'left']]"/>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]"/>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[$col = 2, $colSpan = 3, $text = 'Scene tests — immediate before player (click to run):']"/>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $echo = 'scene_escort_signal_1', $onClick = md.cm90_adv_ui_model.On_Scene, $text = table[$text = 'Scene 1: The signal that was not a distress call (full scene)', $halign = 'left']]"/>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]"/>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[$col = 2, $colSpan = 3, $text = 'Microscenes — isolated mechanism tests (click to run):']"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $echo = 'terran_xenon', $onClick = md.cm90_adv_ui_model.On_Micro, $text = table[$text = '1. Terran-Xenon: stationary hold (no move, no aggro)', $halign = 'left']]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $echo = 'echo_dialogue', $onClick = md.cm90_adv_ui_model.On_Micro, $text = table[$text = '2. Echo observation dialogue + survey carrier pulse', $halign = 'left']]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $echo = 'xenon_noise', $onClick = md.cm90_adv_ui_model.On_Micro, $text = table[$text = '3. Xenon noise-only channel (2 machine transmissions)', $halign = 'left']]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $echo = 'kade_withdrawal', $onClick = md.cm90_adv_ui_model.On_Micro, $text = table[$text = '4. Kade withdrawal (Echo departs, Xenon remain)', $halign = 'left']]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $echo = 'pilgrim_reveal', $onClick = md.cm90_adv_ui_model.On_Micro, $text = table[$text = '5. Pilgrim reveal + Betty + Venn incoming call', $halign = 'left']]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $echo = 'xenon_intercept', $onClick = md.cm90_adv_ui_model.On_Micro, $text = table[$text = '6. Xenon wave: 1x H (L) + 3x B (M), Pilgrim min hull 5%', $halign = 'left']]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $echo = 'venn_dialogue', $onClick = md.cm90_adv_ui_model.On_Micro, $text = table[$text = '7. Mara Venn dialogue (lines 9-14 + IFF approach line 16)', $halign = 'left']]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $echo = 'flight_lead_20km', $onClick = md.cm90_adv_ui_model.On_Micro, $text = table[$text = '8. Objective: Fly within 20 km of Pilgrim -> Mara line 15', $halign = 'left']]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $echo = 'escort_pilgrim', $onClick = md.cm90_adv_ui_model.On_Micro, $text = table[$text = '9. Objective: Escort Pilgrim + Pilgrim travel-mode departure', $halign = 'left']]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $echo = 'wave_approach', $onClick = md.cm90_adv_ui_model.On_Micro, $text = table[$text = '10. Variant 2 spawn: wave jumps in at 32 km -> parallel formation run', $halign = 'left']]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $echo = 'phase1_kill_reinforce', $onClick = md.cm90_adv_ui_model.On_Micro, $text = table[$text = '11. Trigger test: kill 3 phase-1 Xenons -> phase-6 reinforcement wave', $halign = 'left']]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $onClick = md.cm90_adv_ui_model.On_Micro_Stop, $text = table[$text = 'STOP MICROSCENE (remove only microscene objects)', $halign = 'center']]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[$col = 2, $colSpan = 3, $text = 'Placement (existing ahead / sector coordinates tools):']"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $echo = 'ahead', $onClick = md.cm90_adv_ui_model.On_Place, $text = table[$text = 'Ahead of player ship (use distance below)', $halign = 'left']]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $echo = 'abs', $onClick = md.cm90_adv_ui_model.On_Place, $text = table[$text = 'Sector coordinates X/Y/Z (sliders below)', $halign = 'left']]"/>
+
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[$col = 2, $colSpan = 3, $text = 'Ahead distance:']"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $echo = 10, $onClick = md.cm90_adv_ui_model.On_Dist, $text = table[$text = '10 km', $halign = 'center']]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 3, $echo = 15, $onClick = md.cm90_adv_ui_model.On_Dist, $text = table[$text = '15 km', $halign = 'center']]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 4, $echo = 25, $onClick = md.cm90_adv_ui_model.On_Dist, $text = table[$text = '25 km', $halign = 'center']]"/>
+
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[$col = 2, $colSpan = 3, $text = 'Coordinates in km: X = ' + md.$cm90.$advui.$xkm + ', Y = ' + md.$cm90.$advui.$ykm + ', Z = ' + md.$cm90.$advui.$zkm]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Slider" param="table[$col = 2, $colSpan = 3, $onSliderCellConfirm = md.cm90_adv_ui_model.On_X, $min = -500, $minSelect = -500, $max = 500, $maxSelect = 500, $fromCenter = true, $exceedMaxValue = false, $start = md.$cm90.$advui.$xkm, $step = 1]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Slider" param="table[$col = 2, $colSpan = 3, $onSliderCellConfirm = md.cm90_adv_ui_model.On_Y, $min = -500, $minSelect = -500, $max = 500, $maxSelect = 500, $fromCenter = true, $exceedMaxValue = false, $start = md.$cm90.$advui.$ykm, $step = 1]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Slider" param="table[$col = 2, $colSpan = 3, $onSliderCellConfirm = md.cm90_adv_ui_model.On_Z, $min = -500, $minSelect = -500, $max = 500, $maxSelect = 500, $fromCenter = true, $exceedMaxValue = false, $start = md.$cm90.$advui.$zkm, $step = 1]"/>
+
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[$col = 2, $colSpan = 3, $onClick = md.cm90_adv_ui_model.On_Abort, $text = table[$text = 'STOP WAVES (spawned enemies remain)', $halign = 'center']]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[$col = 2, $colSpan = 3, $wordwrap = true, $text = 'Status: ' + md.$cm90.$advui.$status]"/>
+			</actions>
+		</cue>
+	</cues>
+</mdscript>

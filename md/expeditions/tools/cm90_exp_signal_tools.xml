@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- UI signal/scan beat. Does not alter object radar visibility. -->
+<mdscript name="cm90_exp_signal_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues><library name="Pulse"><actions>
+    <set_value name="$si_req" exact="$exp_request"/><set_value name="$si_error" exact="''"/>
+    <do_if value="not $si_req.$text? or $si_req.$text == ''"><set_value name="$si_error" exact="'text_required'"/></do_if>
+    <do_else><play_sound sound="'ui_hud_soft_scan_pos_core'" type="ui"/><show_notification text="$si_req.$text" timeout="8s" priority="8"/></do_else>
+    <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool signal.pulse ok=' + ($si_error == '') + ' text=' + $si_req.$text + ' age=' + player.age"/>
+    <set_value name="$exp_result" exact="table[$tool = 'signal.pulse', $version = 1, $ok = $si_error == '', $error = $si_error]"/>
+  </actions></library></cues>
+</mdscript>

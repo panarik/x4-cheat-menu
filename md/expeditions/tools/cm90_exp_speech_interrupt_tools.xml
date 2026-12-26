@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions speech tool: interrupt current speech of an actor up to a priority.
+  One public operation per file. Contract v1, synchronous include_actions.
+  Call: md.cm90_exp_speech_interrupt_tools.Interrupt
+  Input: $exp_request = table[$actor, $priority = 99]
+  Output: $exp_result = table[$tool, $version, $ok, $error, $actor, $priority]
+  Note: pass the priority used for the owned speech when Abort should not stop
+  higher-priority speech of the same actor. ok confirms only the MD action call.
+-->
+<mdscript name="cm90_exp_speech_interrupt_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Interrupt">
+      <actions>
+        <set_value name="$si_req" exact="$exp_request"/>
+        <set_value name="$si_actor" exact="$si_req.$actor"/>
+        <set_value name="$si_priority" exact="$si_req.$priority"/>
+        <do_if value="not $si_priority?"><set_value name="$si_priority" exact="99"/></do_if>
+        <set_value name="$si_error" exact="''"/>
+        <do_if value="not $si_actor?"><set_value name="$si_error" exact="'interrupt_actor_missing'"/></do_if>
+        <do_elseif value="$si_priority lt 0 or $si_priority gt 99"><set_value name="$si_error" exact="'interrupt_priority_out_of_range'"/></do_elseif>
+        <do_else><interrupt_speak actor="$si_actor" priority="$si_priority"/></do_else>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool speech.interrupt ok=' + ($si_error == '') + ' error=' + $si_error + ' actor=' + $si_actor + ' priority=' + $si_priority + ' age=' + player.age"/>
+        <set_value name="$exp_result" exact="table[$tool = 'speech.interrupt', $version = 1, $ok = $si_error == '', $error = $si_error, $actor = $si_actor, $priority = $si_priority]"/>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Removes only the caller-supplied scenario-owned objects. -->
+<mdscript name="cm90_exp_object_remove_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues><library name="Remove"><actions>
+    <set_value name="$or_req" exact="$exp_request"/><set_value name="$or_count" exact="0"/>
+    <do_if value="$or_req.$objects?"><do_for_each name="$or_object" in="$or_req.$objects"><do_if value="$or_object? and $or_object.exists">
+      <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool object.remove object=' + $or_object + ' lastpos=' + $or_object.position"/>
+      <destroy_object object="$or_object"/><set_value name="$or_count" operation="add"/>
+    </do_if></do_for_each></do_if>
+    <set_value name="$exp_result" exact="table[$tool = 'object.remove', $version = 1, $ok = true, $error = '', $count = $or_count]"/>
+  </actions></library></cues>
+</mdscript>

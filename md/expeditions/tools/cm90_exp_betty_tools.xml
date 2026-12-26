@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions tool: Betty (ship computer) prerecorded announcement. Contract v3.
+  Default: priority=99 (host voice-pack greeting reference), caninterrupt=false, backgroundcomm=true (comm channel, no local 3D distance cull).
+  Includes an event_speak_finished listener logging param3 for the Betty computer actor:
+  param3=0 finished naturally, 1 interrupted, 2 not started by engine.
+  Input: $exp_request = table[$line, $priority, $caninterrupt, $backgroundcomm]
+-->
+<mdscript name="cm90_exp_betty_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+	<cues>
+<cue name="Init_Globals" instantiate="true"><actions>
+		<do_if value="not md.$cm90?"><set_value name="md.$cm90" exact="table[$init = true]"/></do_if>
+		<do_if value="not md.$cm90.$lastbettyactor?"><set_value name="md.$cm90.$lastbettyactor" exact="null"/></do_if>
+		<do_if value="not md.$cm90.$lastbettyage?"><set_value name="md.$cm90.$lastbettyage" exact="0"/></do_if>
+	</actions></cue>
+		<library name="Betty">
+			<actions>
+				<set_value name="$bt_line" exact="22"/><do_if value="$exp_request.$line?"><do_if value="$exp_request.$line != null"><set_value name="$bt_line" exact="$exp_request.$line"/></do_if></do_if>
+				<set_value name="$bt_prio" exact="99"/><do_if value="$exp_request.$priority?"><do_if value="$exp_request.$priority != null"><set_value name="$bt_prio" exact="$exp_request.$priority"/></do_if></do_if>
+				<set_value name="$bt_int" exact="false"/><do_if value="$exp_request.$caninterrupt?"><do_if value="$exp_request.$caninterrupt != null"><set_value name="$bt_int" exact="$exp_request.$caninterrupt"/></do_if></do_if>
+				<set_value name="$bt_bg" exact="true"/><do_if value="$exp_request.$backgroundcomm?"><do_if value="$exp_request.$backgroundcomm != null"><set_value name="$bt_bg" exact="$exp_request.$backgroundcomm"/></do_if></do_if>
+				<set_value name="$bt_error" exact="''"/>
+				<do_if value="not player.computer?"><set_value name="$bt_error" exact="'ship_computer_unavailable'"/></do_if>
+				<do_else>
+					<set_value name="md.$cm90.$lastbettyactor" exact="player.computer"/><set_value name="md.$cm90.$lastbettyage" exact="player.age"/>
+					<speak actor="player.computer" page="10002" line="$bt_line" priority="$bt_prio" caninterrupt="$bt_int" backgroundcomm="$bt_bg"/>
+				</do_else>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool betty.speak v3 ok=' + ($bt_error == '') + ' error=' + $bt_error + ' computer=' + player.computer + ' page=10002 line=' + $bt_line + ' prio=' + $bt_prio + ' caninterrupt=' + $bt_int + ' bg=' + $bt_bg + ' inconv=' + player.isinconversation + ' occupiedship=' + player.occupiedship + ' age=' + player.age"/>
+				<set_value name="$exp_result" exact="table[$tool = 'ship.announcement', $version = 3, $ok = $bt_error == '', $error = $bt_error, $line = $bt_line, $priority = $bt_prio]"/>
+			</actions>
+		</library>
+
+		<cue name="On_Betty_Speak_Finished" instantiate="true" namespace="this">
+			<conditions><event_speak_finished/></conditions>
+			<actions>
+				<do_if value="md.$cm90.$lastbettyactor != null">
+					<do_if value="event.object == md.$cm90.$lastbettyactor">
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool betty.speak_event param3=' + event.param3 + ' (0=finished,1=interrupted,2=notstarted) evpage=' + event.param + ' evline=' + event.param2 + ' dt=' + (player.age - md.$cm90.$lastbettyage) + ' age=' + player.age"/>
+					</do_if>
+				</do_if>
+			</actions>
+		</cue>
+	</cues>
+</mdscript>

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions mission actor creation tool v1.
+  include_actions ref="md.cm90_exp_actor_create_tools.Create"
+  Input: $exp_request = table[$missioncue, $name,
+                              $macro = macro.character_argon_female_dyn_uniform_crew_01_macro,
+                              $faction = faction.argon]
+         $missioncue owns the actor and must be a real cue reference, normally this.
+  Output: $exp_result = table[$tool, $version, $ok, $error, $actor]
+-->
+<mdscript name="cm90_exp_actor_create_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Create">
+      <actions>
+        <set_value name="$ac_req" exact="$exp_request"/>
+        <set_value name="$ac_actor" exact="null"/>
+        <set_value name="$ac_error" exact="''"/>
+        <do_if value="not $ac_req.$macro?"><set_value name="$ac_req.$macro" exact="macro.character_argon_female_dyn_uniform_crew_01_macro"/></do_if>
+        <do_if value="not $ac_req.$faction?"><set_value name="$ac_req.$faction" exact="faction.argon"/></do_if>
+        <do_if value="not $ac_req.$missioncue?"><set_value name="$ac_error" exact="'mission_cue_missing'"/></do_if>
+        <do_elseif value="not $ac_req.$name? or $ac_req.$name == ''"><set_value name="$ac_error" exact="'actor_name_missing'"/></do_elseif>
+        <do_else>
+          <create_cue_actor name="$ac_actor" cue="$ac_req.$missioncue" macro="$ac_req.$macro">
+            <owner exact="$ac_req.$faction"/>
+            <name name="$ac_req.$name"/>
+          </create_cue_actor>
+          <!-- A cue actor is a script entity, not necessarily an instantiated physical NPC.
+               A non-null reference is valid even when .exists is still false. -->
+          <do_if value="not $ac_actor?">
+            <set_value name="$ac_error" exact="'actor_create_failed'"/>
+          </do_if>
+          <do_else>
+            <set_entity_traits entity="$ac_actor" missionactor="true" customhandler="false" subtitlename="true"/>
+            <set_entity_overrides entity="$ac_actor" title="'Research Captain'" icon="'captain'"/>
+            <set_value name="$ac_actor.$cutscenekey" exact="table[$key = 'ShowNPCFace']"/>
+          </do_else>
+        </do_else>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool actor.create ok=' + ($ac_error == '') + ' error=' + $ac_error + ' actor=' + $ac_actor + ' exists=' + (if $ac_actor? then $ac_actor.exists else false)"/>
+        <set_value name="$exp_result" exact="table[$tool = 'actor.create', $version = 2, $ok = $ac_error == '', $error = $ac_error, $actor = $ac_actor]"/>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

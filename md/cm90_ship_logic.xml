@@ -1,0 +1,873 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Ship feature logic: catalog, spawn, fit queues.
+  No widgets, no window state writes. Reads md.$cm90.$shipui for the
+  current selection (owner, fit mode). Data for the screen goes to the
+  UI model: On_Catalog, presets_ready (event_ui_triggered).
+  Bucket rule lives in ui/cm90_catalog.lua. This file keeps ware objects.
+  Log: LEVEL topic (Cat/UI/Spawn/Fit/Lua) via md.cm90_window.LogFile.
+-->
+<mdscript name="cm90_ship_logic" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+	<cues>
+		<cue name="Build_Catalog" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<do_if value="@md.$cm90.$building">
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cat Build: already running'"/>
+				</do_if>
+				<do_else>
+				<set_value name="md.$cm90" exact="table[]"/>
+				<set_value name="md.$cm90.$building" exact="true"/>
+				<raise_lua_event name="'CheatMenu90.LogClear'" param="'1'"/>
+				<raise_lua_event name="'CheatMenu90.CatReset'" param="'1'"/>
+				<set_value name="md.$cm90.$keys" exact="[]"/>
+				<set_value name="md.$cm90.$races" exact="[]"/>
+				<set_value name="md.$cm90.$wareids" exact="[]"/>
+				<set_value name="md.$cm90.$wareobjs" exact="[]"/>
+				<set_value name="md.$cm90.$pend_key" exact="''"/>
+				<set_value name="md.$cm90.$pend_label" exact="''"/>
+				<set_value name="md.$cm90.$pend_src" exact="''"/>
+				<set_value name="md.$cm90.$skip_macro" exact="0"/>
+				<set_value name="md.$cm90.$skip_class" exact="0"/>
+				<set_value name="md.$cm90.$ok" exact="0"/>
+				<set_value name="md.$cm90.$from_race" exact="0"/>
+				<set_value name="md.$cm90.$from_faction" exact="0"/>
+				<set_value name="md.$cm90.$from_other" exact="0"/>
+
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cat Build: start, query get_ware_definition tags=tag.ship'"/>
+				<set_value name="$wares" exact="[]"/>
+				<get_ware_definition result="$wares" tags="tag.ship"/>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cat Build: wares.count=' + @$wares.count"/>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cat Build: group from each ship, no faction list'"/>
+
+				<do_for_each name="$ware" in="$wares">
+					<set_value name="$macro" exact="@$ware.objectmacro"/>
+					<do_if value="not $macro">
+						<set_value name="$macro" exact="@$ware.component"/>
+					</do_if>
+					<do_if value="not $macro">
+						<set_value name="md.$cm90.$skip_macro" exact="md.$cm90.$skip_macro + 1"/>
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'MID Cat skip_macro ware=' + @$ware.id"/>
+					</do_if>
+					<do_else>
+						<set_value name="$wid" exact="@$ware.id"/>
+						<append_to_list name="md.$cm90.$wareids" exact="$wid"/>
+						<append_to_list name="md.$cm90.$wareobjs" exact="$ware"/>
+						<raise_lua_event name="'CheatMenu90.CatShip'" param="$wid + '|' + @$macro.id"/>
+					</do_else>
+				</do_for_each>
+
+				<set_value name="md.$cm90.$presetqueue" exact="[]"/>
+				<set_value name="md.$cm90.$foundqueue" exact="[]"/>
+				<set_value name="md.$cm90.$presetwares" exact="[]"/>
+				<set_value name="md.$cm90.$foundwares" exact="[]"/>
+				<set_value name="md.$cm90.$foundammo" exact="[]"/>
+
+				<set_value name="md.$cm90.$eqmods" exact="[]"/>
+				<set_value name="md.$cm90.$pend_mod_class" exact="''"/>
+				<set_value name="md.$cm90.$pend_mod_quality" exact="''"/>
+				<set_value name="md.$cm90.$pend_mod_label" exact="''"/>
+				<set_value name="$modwares" exact="[]"/>
+				<get_ware_definition result="$modwares" tags="tag.equipmentmod"/>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Mod Build: get_ware_definition tags=tag.equipmentmod count=' + @$modwares.count"/>
+				<do_for_each name="$mw" in="$modwares">
+					<raise_lua_event name="'CheatMenu90.CatMod'" param="@$mw.id"/>
+				</do_for_each>
+
+				<set_value name="$allw" exact="[]"/>
+				<get_ware_definition result="$allw"/>
+				<set_value name="md.$cm90.$allwares" exact="$allw"/>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cargo all library wares count=' + @$allw.count"/>
+				<set_value name="$bwares" exact="[]"/>
+				<get_ware_definition result="$bwares" tags="tag.stationbuilding"/>
+				<set_value name="md.$cm90.$buildwares" exact="$bwares"/>
+				<set_value name="md.$cm90.$cargoqueue" exact="[]"/>
+				<set_value name="md.$cm90.$cargobusy" exact="false"/>
+				<set_value name="md.$cm90.$dronemacros" exact="[]"/>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cargo Build: tag.stationbuilding wares=' + @$bwares.count"/>
+
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cat Build: ask lua to group'"/>
+				<raise_lua_event name="'CheatMenu90.CatBuild'" param="'1'"/>
+				<raise_lua_event name="'CheatMenu90.LogWrite'" param="'1'"/>
+				</do_else>
+			</actions>
+		</cue>
+
+		<cue name="On_Cat_Log" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Catalog'" control="'log'"/>
+			</conditions>
+			<actions>
+				<set_value name="$line" exact="event.param3"/>
+				<do_if value="not $line">
+					<set_value name="$line" exact="event.param"/>
+				</do_if>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="$line"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Cat_Bucket_Src" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Catalog'" control="'bucket_src'"/>
+			</conditions>
+			<actions>
+				<set_value name="$v" exact="event.param3"/>
+				<do_if value="not $v">
+					<set_value name="$v" exact="event.param"/>
+				</do_if>
+				<set_value name="md.$cm90.$pend_src" exact="$v"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Cat_Bucket_Key" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Catalog'" control="'bucket_key'"/>
+			</conditions>
+			<actions>
+				<set_value name="$v" exact="event.param3"/>
+				<do_if value="not $v">
+					<set_value name="$v" exact="event.param"/>
+				</do_if>
+				<set_value name="md.$cm90.$pend_key" exact="$v"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Cat_Bucket_Label" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Catalog'" control="'bucket_label'"/>
+			</conditions>
+			<actions>
+				<set_value name="$v" exact="event.param3"/>
+				<do_if value="not $v">
+					<set_value name="$v" exact="event.param"/>
+				</do_if>
+				<set_value name="md.$cm90.$pend_label" exact="$v"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Cat_Ware" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Catalog'" control="'ware'"/>
+			</conditions>
+			<actions>
+				<set_value name="$wid" exact="event.param3"/>
+				<do_if value="not $wid">
+					<set_value name="$wid" exact="event.param"/>
+				</do_if>
+				<set_value name="$idx" exact="md.$cm90.$wareids.indexof.{$wid}"/>
+				<set_value name="$ware" exact="null"/>
+				<do_if value="$idx">
+					<set_value name="$ware" exact="md.$cm90.$wareobjs.{$idx}"/>
+				</do_if>
+				<set_value name="$code" exact="md.$cm90.$pend_key"/>
+				<set_value name="$label" exact="md.$cm90.$pend_label"/>
+				<set_value name="$src" exact="md.$cm90.$pend_src"/>
+				<do_if value="not $ware or not $code">
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'MID Cat skip ware=' + $wid + ' key=' + $code"/>
+				</do_if>
+				<do_else>
+					<set_value name="$macro" exact="@$ware.objectmacro"/>
+					<do_if value="not $macro">
+						<set_value name="$macro" exact="@$ware.component"/>
+					</do_if>
+					<set_value name="$cls" exact="'?'"/>
+					<do_if value="$macro.isclass.[class.ship_xl]">
+						<set_value name="$cls" exact="'xl'"/>
+					</do_if>
+					<do_elseif value="$macro.isclass.[class.ship_l]">
+						<set_value name="$cls" exact="'l'"/>
+					</do_elseif>
+					<do_elseif value="$macro.isclass.[class.ship_m]">
+						<set_value name="$cls" exact="'m'"/>
+					</do_elseif>
+					<do_elseif value="$macro.isclass.[class.ship_s]">
+						<set_value name="$cls" exact="'s'"/>
+					</do_elseif>
+					<do_if value="$cls == '?'">
+						<set_value name="md.$cm90.$skip_class" exact="md.$cm90.$skip_class + 1"/>
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'MID Cat skip_class ware=' + $wid + ' macro=' + @$macro.id + ' class=' + @$macro.class"/>
+					</do_if>
+					<do_else>
+						<set_value name="$slot" exact="md.$cm90.$keys.indexof.{$code}"/>
+						<do_if value="not $slot">
+							<append_to_list name="md.$cm90.$keys" exact="$code"/>
+							<append_to_list name="md.$cm90.$races" exact="table[
+									$key = $code, $label = $label, $n = 0,
+									$n_s = 0, $n_m = 0, $n_l = 0, $n_xl = 0,
+									$s = [], $m = [], $l = [], $xl = []
+								]"/>
+							<set_value name="$slot" exact="md.$cm90.$keys.count"/>
+							<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cat new race bucket key=' + $code + ' label=' + $label + ' slot=' + $slot"/>
+						</do_if>
+						<set_value name="md.$cm90.$races.{$slot}.$n" exact="md.$cm90.$races.{$slot}.$n + 1"/>
+						<do_if value="$cls == 's'">
+							<append_to_list name="md.$cm90.$races.{$slot}.$s" exact="$ware"/>
+							<set_value name="md.$cm90.$races.{$slot}.$n_s" exact="md.$cm90.$races.{$slot}.$n_s + 1"/>
+						</do_if>
+						<do_elseif value="$cls == 'm'">
+							<append_to_list name="md.$cm90.$races.{$slot}.$m" exact="$ware"/>
+							<set_value name="md.$cm90.$races.{$slot}.$n_m" exact="md.$cm90.$races.{$slot}.$n_m + 1"/>
+						</do_elseif>
+						<do_elseif value="$cls == 'l'">
+							<append_to_list name="md.$cm90.$races.{$slot}.$l" exact="$ware"/>
+							<set_value name="md.$cm90.$races.{$slot}.$n_l" exact="md.$cm90.$races.{$slot}.$n_l + 1"/>
+						</do_elseif>
+						<do_else>
+							<append_to_list name="md.$cm90.$races.{$slot}.$xl" exact="$ware"/>
+							<set_value name="md.$cm90.$races.{$slot}.$n_xl" exact="md.$cm90.$races.{$slot}.$n_xl + 1"/>
+						</do_else>
+						<set_value name="md.$cm90.$ok" exact="md.$cm90.$ok + 1"/>
+						<do_if value="$src == 'race'">
+							<set_value name="md.$cm90.$from_race" exact="md.$cm90.$from_race + 1"/>
+						</do_if>
+						<do_elseif value="$src == 'faction'">
+							<set_value name="md.$cm90.$from_faction" exact="md.$cm90.$from_faction + 1"/>
+						</do_elseif>
+						<do_else>
+							<set_value name="md.$cm90.$from_other" exact="md.$cm90.$from_other + 1"/>
+						</do_else>
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cat accept ware=' + @$ware.id + ' name=' + @$ware.name + ' size=' + $cls + ' src=' + $src + ' key=' + $code + ' n=' + md.$cm90.$races.{$slot}.$n"/>
+					</do_else>
+				</do_else>
+			</actions>
+		</cue>
+
+		<cue name="On_Cat_Done" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Catalog'" control="'done'"/>
+			</conditions>
+			<actions>
+				<do_if value="md.$cm90.$races.count">
+					<sort_list list="md.$cm90.$races" sortbyvalue="loop.element.$label"/>
+					<set_value name="md.$cm90.$keys" exact="[]"/>
+					<do_for_each name="$b" in="md.$cm90.$races">
+						<append_to_list name="md.$cm90.$keys" exact="$b.$key"/>
+					</do_for_each>
+				</do_if>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cat result ok=' + md.$cm90.$ok + ' skip_macro=' + md.$cm90.$skip_macro + ' skip_class=' + md.$cm90.$skip_class"/>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cat raceSrc race=' + md.$cm90.$from_race + ' faction=' + md.$cm90.$from_faction + ' other=' + md.$cm90.$from_other + ' keys=' + md.$cm90.$keys.count"/>
+				<do_for_each name="$b" in="md.$cm90.$races">
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cat bucket key=' + $b.$key + ' label=' + $b.$label + ' n=' + $b.$n + ' S/M/L/XL=' + $b.$n_s + '/' + $b.$n_m + '/' + $b.$n_l + '/' + $b.$n_xl"/>
+				</do_for_each>
+				<set_value name="md.$cm90.$refmmacro" exact="''"/>
+				<do_for_each name="$b" in="md.$cm90.$races">
+					<do_if value="md.$cm90.$refmmacro == '' and $b.$n_m gt 0">
+						<set_value name="$mw0" exact="$b.$m.{1}"/>
+						<do_if value="@$mw0.objectmacro">
+							<set_value name="md.$cm90.$refmmacro" exact="@$mw0.objectmacro.id"/>
+						</do_if>
+					</do_if>
+				</do_for_each>
+				<set_value name="$refids" exact="[]"/>
+				<do_if value="md.$cm90.$refmmacro != ''">
+					<append_to_list name="$refids" exact="md.$cm90.$refmmacro"/>
+				</do_if>
+				<do_for_each name="$wantkey" in="['argon', 'terran', 'boron']">
+					<do_for_each name="$b" in="md.$cm90.$races">
+						<do_if value="$b.$key == $wantkey and $b.$n_m gt 0">
+							<set_value name="$mw" exact="$b.$m.{1}"/>
+							<do_if value="@$mw.objectmacro">
+								<set_value name="$mid" exact="@$mw.objectmacro.id"/>
+								<set_value name="$hitidx" exact="$refids.indexof.{$mid}"/>
+								<do_if value="not $hitidx">
+									<append_to_list name="$refids" exact="$mid"/>
+								</do_if>
+							</do_if>
+						</do_if>
+					</do_for_each>
+				</do_for_each>
+				<set_value name="md.$cm90.$refmstr" exact="''"/>
+				<do_for_each name="$rid" in="$refids">
+					<set_value name="md.$cm90.$refmstr" exact="md.$cm90.$refmstr + $rid + '|'"/>
+				</do_for_each>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cargo ref M macro=' + @md.$cm90.$refmmacro + ' all=' + md.$cm90.$refmstr"/>
+				<set_value name="md.$cm90.$building" exact="false"/>
+				<set_value name="md.$cm90.$built" exact="true"/>
+				<signal_cue_instantly cue="md.cm90_ship_ui_model.On_Catalog"/>
+				<raise_lua_event name="'CheatMenu90.LogWrite'" param="'1'"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Mod_Log" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Mods'" control="'log'"/>
+			</conditions>
+			<actions>
+				<set_value name="$line" exact="event.param3"/>
+				<do_if value="not $line">
+					<set_value name="$line" exact="event.param"/>
+				</do_if>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="$line"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Mod_Class" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Mods'" control="'mod_class'"/>
+			</conditions>
+			<actions>
+				<set_value name="$v" exact="event.param3"/>
+				<do_if value="not $v">
+					<set_value name="$v" exact="event.param"/>
+				</do_if>
+				<set_value name="md.$cm90.$pend_mod_class" exact="$v"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Mod_Quality" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Mods'" control="'mod_quality'"/>
+			</conditions>
+			<actions>
+				<set_value name="$v" exact="event.param3"/>
+				<do_if value="not $v">
+					<set_value name="$v" exact="event.param"/>
+				</do_if>
+				<set_value name="md.$cm90.$pend_mod_quality" exact="$v"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Mod_Label" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Mods'" control="'mod_label'"/>
+			</conditions>
+			<actions>
+				<set_value name="$v" exact="event.param3"/>
+				<do_if value="not $v">
+					<set_value name="$v" exact="event.param"/>
+				</do_if>
+				<set_value name="md.$cm90.$pend_mod_label" exact="$v"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Mod_Ware" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Mods'" control="'mod_ware'"/>
+			</conditions>
+			<actions>
+				<set_value name="$wid" exact="event.param3"/>
+				<do_if value="not $wid">
+					<set_value name="$wid" exact="event.param"/>
+				</do_if>
+				<set_value name="$class" exact="md.$cm90.$pend_mod_class"/>
+				<do_if value="$class == 'ship'">
+					<set_value name="$class" exact="'chassis'"/>
+				</do_if>
+				<set_value name="$known" exact="0"/>
+				<do_if value="$class == 'chassis' or $class == 'engine' or $class == 'shield' or $class == 'weapon'">
+					<set_value name="$known" exact="1"/>
+				</do_if>
+				<do_if value="not $known">
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'MID Mod skip ware=' + $wid + ' class=' + $class"/>
+				</do_if>
+				<do_else>
+					<do_if value="not md.$cm90.$eqmods?">
+						<set_value name="md.$cm90.$eqmods" exact="[]"/>
+					</do_if>
+					<append_to_list name="md.$cm90.$eqmods" exact="table[
+							$wareid = $wid,
+							$class = $class,
+							$quality = md.$cm90.$pend_mod_quality,
+							$label = md.$cm90.$pend_mod_label
+						]"/>
+				</do_else>
+			</actions>
+		</cue>
+
+		<cue name="On_Fit" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="$mode" exact="@event.param.$echo.$mode"/>
+				<set_value name="$loadoutid" exact="@event.param.$echo.$loadoutid"/>
+				<set_value name="$count" exact="@event.param.$option.$value"/>
+				<do_if value="not $count">
+					<set_value name="$count" exact="@event.param.$option_index"/>
+				</do_if>
+				<do_if value="not $count or $count lt 1">
+					<set_value name="$count" exact="1"/>
+				</do_if>
+				<do_if value="$count gt 20">
+					<set_value name="$count" exact="20"/>
+				</do_if>
+				<set_value name="md.$cm90.$presetqueue" exact="[]"/>
+				<set_value name="md.$cm90.$foundqueue" exact="[]"/>
+				<set_value name="md.$cm90.$presetwares" exact="[]"/>
+				<set_value name="md.$cm90.$foundwares" exact="[]"/>
+				<set_value name="md.$cm90.$foundammo" exact="[]"/>
+				<set_value name="$modstr" exact="''"/>
+				<do_if value="@event.param.$echo.$mods.$chassis">
+					<set_value name="$modstr" exact="$modstr + 'chassis=' + @event.param.$echo.$mods.$chassis + '|'"/>
+				</do_if>
+				<do_if value="@event.param.$echo.$mods.$engine">
+					<set_value name="$modstr" exact="$modstr + 'engine=' + @event.param.$echo.$mods.$engine + '|'"/>
+				</do_if>
+				<do_if value="@event.param.$echo.$mods.$shield">
+					<set_value name="$modstr" exact="$modstr + 'shield=' + @event.param.$echo.$mods.$shield + '|'"/>
+				</do_if>
+				<do_if value="@event.param.$echo.$mods.$weapon">
+					<set_value name="$modstr" exact="$modstr + 'weapon=' + @event.param.$echo.$mods.$weapon + '|'"/>
+				</do_if>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI On_Fit mode=' + $mode + ' loadout=' + $loadoutid + ' count=' + $count + ' mods=' + $modstr + ' ware=' + @md.$cm90.$shipui.$ware.id"/>
+				<do_if value="$mode == 'preset' and $loadoutid">
+					<raise_lua_event name="'CheatMenu90.SetJob'" param="'preset|' + $loadoutid"/>
+				</do_if>
+				<do_elseif value="$mode == 'guns' or $mode == 'missiles'">
+					<raise_lua_event name="'CheatMenu90.SetJob'" param="$mode"/>
+				</do_elseif>
+				<do_else>
+					<raise_lua_event name="'CheatMenu90.SetJob'" param="'compat'"/>
+				</do_else>
+				<raise_lua_event name="'CheatMenu90.SetMods'" param="$modstr"/>
+				<do_all exact="$count" counter="$n">
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Spawn loop n=' + $n + '/' + $count"/>
+					<signal_cue_instantly cue="Spawn_Empty" param="md.$cm90.$shipui.$ware"/>
+				</do_all>
+				<raise_lua_event name="'CheatMenu90.LogWrite'" param="'1'"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Fit_Log" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Fit'" control="'log'"/>
+			</conditions>
+			<actions>
+				<set_value name="$line" exact="event.param3"/>
+				<do_if value="not $line">
+					<set_value name="$line" exact="event.param"/>
+				</do_if>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="$line"/>
+			</actions>
+		</cue>
+
+		<cue name="Spawn_Empty" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="$ware" exact="event.param"/>
+				<set_value name="$macro" exact="@$ware.objectmacro"/>
+				<do_if value="not $macro">
+					<set_value name="$macro" exact="@$ware.component"/>
+				</do_if>
+				<set_value name="$own" exact="faction.player"/>
+				<set_value name="$ownid" exact="'player'"/>
+				<do_if value="@md.$cm90.$shipui.$ownerid and md.$cm90.$shipui.$ownerid != 'player'">
+					<set_value name="$ownhit" exact="0"/>
+					<do_for_each name="$f" in="lookup.faction.list">
+						<do_if value="$f.id == md.$cm90.$shipui.$ownerid">
+							<set_value name="$own" exact="$f"/>
+							<set_value name="$ownid" exact="$f.id"/>
+							<set_value name="$ownhit" exact="1"/>
+						</do_if>
+					</do_for_each>
+					<do_if value="not $ownhit">
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Spawn owner miss id=' + md.$cm90.$shipui.$ownerid + ' fallback=player'"/>
+					</do_if>
+				</do_if>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Spawn start mode=' + @md.$cm90.$shipui.$fitmode + ' loadout=' + @md.$cm90.$shipui.$loadoutid + ' ware=' + @$ware.id + ' name=' + @$ware.name + ' macro=' + @$macro.id + ' owner=' + $ownid + ' crew=' + @md.$cm90.$shipui.$crewmode + ' zone=' + @player.zone + ' ship=' + @player.ship + ' entity=' + @player.entity"/>
+				<do_if value="not $macro">
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Spawn abort: no macro'"/>
+				</do_if>
+				<do_elseif value="not player.zone?">
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Spawn abort: no player.zone'"/>
+				</do_elseif>
+				<do_else>
+					<set_value name="$anchor" exact="player.ship"/>
+					<do_if value="not $anchor">
+						<set_value name="$anchor" exact="player.entity"/>
+					</do_if>
+					<set_value name="$pos" exact="$anchor.position"/>
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Spawn pos original-style object=' + @$anchor.id + ' pos=' + $pos + ' zone=' + @player.zone"/>
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit stage1 empty hull ware=' + @$ware.id + ' macro=' + @$macro.id + ' mode=' + @md.$cm90.$shipui.$fitmode + ' loadout=' + @md.$cm90.$shipui.$loadoutid"/>
+					<do_if value="md.$cm90.$shipui.$crewmode == 'mixed'">
+						<create_ship name="$ship" macro="$macro" zone="player.zone">
+							<owner exact="$own" overridenpc="true"/>
+							<show_notification text="@$ware.name"/>
+							<pilot>
+								<select race="[race.argon, race.paranid, race.teladi]" tags="tag.aipilot"/>
+							</pilot>
+							<people>
+								<fillpercent exact="100"/>
+								<person role="service" weight="50">
+									<select race="[race.argon, race.paranid, race.teladi]" tags="tag.service"/>
+								</person>
+								<person role="marine" weight="50">
+									<select race="[race.argon, race.paranid, race.teladi]" tags="tag.marine"/>
+								</person>
+							</people>
+							<safepos object="$anchor" value="$pos"/>
+						</create_ship>
+					</do_if>
+					<do_else>
+						<create_ship name="$ship" macro="$macro" zone="player.zone">
+							<owner exact="$own" overridenpc="true"/>
+							<show_notification text="@$ware.name"/>
+							<pilot>
+								<select race="[race.argon, race.paranid, race.teladi]" tags="tag.aipilot"/>
+							</pilot>
+							<people>
+								<fillpercent exact="100"/>
+								<person role="service" weight="100">
+									<select race="[race.argon, race.paranid, race.teladi]" tags="tag.service"/>
+								</person>
+							</people>
+							<safepos object="$anchor" value="$pos"/>
+						</create_ship>
+					</do_else>
+					<do_if value="$ship?">
+						<do_if value="md.$cm90.$shipui.$fitmode == 'preset'">
+							<do_if value="not md.$cm90.$presetqueue?">
+								<set_value name="md.$cm90.$presetqueue" exact="[]"/>
+							</do_if>
+							<append_to_list name="md.$cm90.$presetqueue" exact="table[$ship = $ship, $macro = $macro]"/>
+							<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Spawn queue ship=' + $ship + ' n=' + md.$cm90.$presetqueue.count + ' mode=' + @md.$cm90.$shipui.$fitmode + ' queue=preset'"/>
+						</do_if>
+						<do_else>
+							<do_if value="not md.$cm90.$foundqueue?">
+								<set_value name="md.$cm90.$foundqueue" exact="[]"/>
+							</do_if>
+							<append_to_list name="md.$cm90.$foundqueue" exact="table[$ship = $ship, $macro = $macro]"/>
+							<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Spawn queue ship=' + $ship + ' n=' + md.$cm90.$foundqueue.count + ' mode=' + @md.$cm90.$shipui.$fitmode + ' queue=found'"/>
+						</do_else>
+						<set_value name="$Crew" exact="$ship.people.list"/>
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Spawn crew people=' + @$Crew.count"/>
+						<do_all exact="$Crew.count" counter="$j">
+							<set_skill object="$ship" template="$Crew.{$j}" type="skilltype.boarding" exact="15"/>
+							<set_skill object="$ship" template="$Crew.{$j}" type="skilltype.engineering" exact="15"/>
+							<set_skill object="$ship" template="$Crew.{$j}" type="skilltype.management" exact="15"/>
+							<set_skill object="$ship" template="$Crew.{$j}" type="skilltype.morale" exact="15"/>
+							<set_skill object="$ship" template="$Crew.{$j}" type="skilltype.piloting" exact="15"/>
+						</do_all>
+						<get_control_entities groupname="$controlCrew" object="$ship"/>
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Spawn crew control=' + @$controlCrew.count"/>
+						<do_all exact="$controlCrew.count" counter="$j">
+							<set_skill entity="$controlCrew.{$j}" type="skilltype.boarding" exact="15"/>
+							<set_skill entity="$controlCrew.{$j}" type="skilltype.engineering" exact="15"/>
+							<set_skill entity="$controlCrew.{$j}" type="skilltype.management" exact="15"/>
+							<set_skill entity="$controlCrew.{$j}" type="skilltype.morale" exact="15"/>
+							<set_skill entity="$controlCrew.{$j}" type="skilltype.piloting" exact="15"/>
+						</do_all>
+						<raise_lua_event name="'CheatMenu90.Fit'" param="$ship"/>
+					</do_if>
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Spawn result ship=' + $ship + ' id=' + @$ship.id + ' name=' + @$ship.name + ' exists=' + $ship? + ' resultPos=' + @$ship.position"/>
+				</do_else>
+			</actions>
+		</cue>
+
+		<cue name="On_Cargo_Log" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Cargo'" control="'log'"/>
+			</conditions>
+			<actions>
+				<set_value name="$line" exact="event.param3"/>
+				<do_if value="not $line">
+					<set_value name="$line" exact="event.param"/>
+				</do_if>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="$line"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Cargo" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<do_if value="not md.$cm90.$cargoqueue?">
+					<set_value name="md.$cm90.$cargoqueue" exact="[]"/>
+				</do_if>
+				<do_if value="not md.$cm90.$cargobusy?">
+					<set_value name="md.$cm90.$cargobusy" exact="false"/>
+				</do_if>
+				<set_value name="$cm" exact="@md.$cm90.$shipui.$cargomode"/>
+				<do_if value="not $cm or $cm == ''">
+					<set_value name="$cm" exact="'none'"/>
+				</do_if>
+				<set_value name="$dm" exact="@md.$cm90.$shipui.$dronemode"/>
+				<do_if value="not $dm or $dm == ''">
+					<set_value name="$dm" exact="'none'"/>
+				</do_if>
+				<do_if value="$cm == 'none' and $dm == 'none'">
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'LOW Cargo skip none modes ship=' + @event.param"/>
+				</do_if>
+				<do_else>
+					<append_to_list name="md.$cm90.$cargoqueue" exact="table[$ship = event.param, $cargomode = $cm, $dronemode = $dm]"/>
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cargo queue ship=' + @event.param + ' n=' + md.$cm90.$cargoqueue.count + ' mode=' + $cm + ' drones=' + $dm"/>
+					<signal_cue_instantly cue="Process_Cargo"/>
+				</do_else>
+			</actions>
+		</cue>
+
+		<cue name="Process_Cargo" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<do_if value="not md.$cm90.$cargobusy and md.$cm90.$cargoqueue? and md.$cm90.$cargoqueue.count gt 0">
+					<set_value name="md.$cm90.$cargobusy" exact="true"/>
+					<set_value name="$row" exact="md.$cm90.$cargoqueue.{1}"/>
+					<set_value name="md.$cm90.$cargocur" exact="$row"/>
+					<set_value name="$ship" exact="$row.$ship"/>
+					<do_if value="not @$ship.exists">
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cargo row miss: ship gone'"/>
+						<signal_cue_instantly cue="Finish_Cargo_Row"/>
+					</do_if>
+					<do_elseif value="$row.$cargomode == 'build' or $row.$cargomode == 'buildfull'">
+						<set_value name="md.$cm90.$cargolimits" exact="[]"/>
+						<set_value name="md.$cm90.$pend_limit_amount" exact="0"/>
+						<set_value name="$ratio" exact="0.5"/>
+						<do_if value="$row.$cargomode == 'buildfull'">
+							<set_value name="$ratio" exact="1"/>
+						</do_if>
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cargo limits ask ship=' + $ship + ' ratio=' + $ratio"/>
+						<raise_lua_event name="'CheatMenu90.CargoLimits'" param="'' + $ship + '|' + $ratio + '|' + md.$cm90.$refmstr"/>
+					</do_elseif>
+					<do_else>
+						<signal_cue_instantly cue="Do_Cargo_Drones"/>
+					</do_else>
+				</do_if>
+			</actions>
+		</cue>
+
+		<cue name="On_Cargo_Limit_Amount" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Cargo'" control="'limit_amount'"/>
+			</conditions>
+			<actions>
+				<set_value name="$v" exact="event.param3"/>
+				<do_if value="not $v">
+					<set_value name="$v" exact="event.param"/>
+				</do_if>
+				<set_value name="md.$cm90.$pend_limit_amount" exact="$v"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Cargo_Limit_Ware" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Cargo'" control="'limit_ware'"/>
+			</conditions>
+			<actions>
+				<set_value name="$wid" exact="event.param3"/>
+				<do_if value="not $wid">
+					<set_value name="$wid" exact="event.param"/>
+				</do_if>
+				<do_if value="$wid">
+					<append_to_list name="md.$cm90.$cargolimits" exact="table[$wareid = $wid, $limit = md.$cm90.$pend_limit_amount]"/>
+				</do_if>
+			</actions>
+		</cue>
+
+		<cue name="On_Cargo_Limits_Done" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Cargo'" control="'limits_done'"/>
+			</conditions>
+			<actions>
+				<set_value name="$row" exact="md.$cm90.$cargocur"/>
+				<do_if value="$row?">
+					<set_value name="$ship" exact="$row.$ship"/>
+					<set_value name="$items" exact="md.$cm90.$cargolimits"/>
+					<do_if value="$items.count gt 0 and @$ship.exists">
+						<set_value name="$sum" exact="0"/>
+						<do_for_each name="$it" in="$items">
+							<set_value name="$ware" exact="ware.{$it.$wareid}"/>
+							<do_if value="$ware?">
+								<set_value name="$target" exact="$it.$limit"/>
+								<set_value name="$have" exact="$ship.cargo.{$ware}.count"/>
+								<set_value name="$want" exact="$target - $have"/>
+								<do_if value="$want gt 0">
+									<add_cargo object="$ship" ware="$ware" exact="$want" result="$added"/>
+									<set_value name="$sum" exact="$sum + $added"/>
+									<signal_cue_instantly cue="md.cm90_window.LogFile" param="'LOW Cargo limit fill ware=' + @$ware.id + ' target=' + $target + ' want=' + $want + ' added=' + $added"/>
+								</do_if>
+							</do_if>
+						</do_for_each>
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cargo fill ship=' + $ship + ' kind=limits targeted=' + $items.count + ' added=' + $sum"/>
+						<signal_cue_instantly cue="Do_Cargo_Drones"/>
+					</do_if>
+					<do_elseif value="md.$cm90.$refmstr and md.$cm90.$refmstr != ''">
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cargo limits empty fallback=recipe'"/>
+						<set_value name="md.$cm90.$cargorecipe" exact="[]"/>
+						<set_value name="md.$cm90.$pend_recipe_weight" exact="''"/>
+						<raise_lua_event name="'CheatMenu90.CargoRecipe'" param="md.$cm90.$refmstr"/>
+					</do_elseif>
+					<do_else>
+						<signal_cue_instantly cue="Do_Cargo_Drones"/>
+					</do_else>
+				</do_if>
+				<do_else>
+					<signal_cue_instantly cue="Finish_Cargo_Row"/>
+				</do_else>
+			</actions>
+		</cue>
+		<cue name="On_Cargo_Recipe_Weight" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Cargo'" control="'recipe_weight'"/>
+			</conditions>
+			<actions>
+				<set_value name="$v" exact="event.param3"/>
+				<do_if value="not $v">
+					<set_value name="$v" exact="event.param"/>
+				</do_if>
+				<set_value name="md.$cm90.$pend_recipe_weight" exact="$v"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Cargo_Recipe_Ware" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Cargo'" control="'recipe_ware'"/>
+			</conditions>
+			<actions>
+				<set_value name="$wid" exact="event.param3"/>
+				<do_if value="not $wid">
+					<set_value name="$wid" exact="event.param"/>
+				</do_if>
+				<do_if value="$wid">
+					<append_to_list name="md.$cm90.$cargorecipe" exact="table[$wareid = $wid, $weight = md.$cm90.$pend_recipe_weight]"/>
+				</do_if>
+			</actions>
+		</cue>
+
+		
+		<cue name="On_Cargo_Recipe_Done" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Cargo'" control="'recipe_done'"/>
+			</conditions>
+			<actions>
+				<set_value name="$row" exact="md.$cm90.$cargocur"/>
+				<do_if value="$row?">
+					<set_value name="$ship" exact="$row.$ship"/>
+					<set_value name="$items" exact="md.$cm90.$cargorecipe"/>
+					<set_value name="$tw" exact="0"/>
+					<do_for_each name="$it" in="$items">
+						<set_value name="$tw" exact="$tw + $it.$weight"/>
+					</do_for_each>
+					<do_if value="$ship.exists and $tw gt 0 and $items.count gt 0">
+						<set_value name="$sum" exact="0"/>
+						<do_for_each name="$it" in="$items">
+							<set_value name="$ware" exact="ware.{$it.$wareid}"/>
+							<do_if value="$ware?">
+								<set_value name="$max" exact="$ship.cargo.{$ware}.max"/>
+								<set_value name="$have" exact="$ship.cargo.{$ware}.count"/>
+								<set_value name="$want" exact="((($max * $it.$weight) / $tw)i - $have)"/>
+								<do_if value="$want gt 0">
+									<add_cargo object="$ship" ware="$ware" exact="$want" result="$added"/>
+									<set_value name="$sum" exact="$sum + $added"/>
+									<signal_cue_instantly cue="md.cm90_window.LogFile" param="'LOW Cargo ware=' + @$ware.id + ' weight=' + $it.$weight + ' want=' + $want + ' have=' + $have + ' added=' + $added"/>
+								</do_if>
+							</do_if>
+						</do_for_each>
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cargo fill ship=' + $ship + ' kind=recipe items=' + $items.count + ' totalw=' + $tw + ' added=' + $sum"/>
+					</do_if>
+					<do_else>
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cargo recipe empty: no cargo added items=' + $items.count + ' tw=' + $tw"/>
+					</do_else>
+				</do_if>
+				<signal_cue_instantly cue="Do_Cargo_Drones"/>
+			</actions>
+		</cue>
+
+		<cue name="Do_Cargo_Drones" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="$row" exact="md.$cm90.$cargocur"/>
+				<do_if value="$row?">
+					<set_value name="$ship" exact="$row.$ship"/>
+					<do_if value="$row.$dronemode == 'full' and @$ship.exists">
+						<set_value name="md.$cm90.$dronemacros" exact="[]"/>
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cargo drones ask lua ship=' + $ship"/>
+						<raise_lua_event name="'CheatMenu90.DronesFor'" param="$ship"/>
+					</do_if>
+					<do_else>
+						<signal_cue_instantly cue="Finish_Cargo_Row"/>
+					</do_else>
+				</do_if>
+				<do_else>
+					<signal_cue_instantly cue="Finish_Cargo_Row"/>
+				</do_else>
+			</actions>
+		</cue>
+
+		<cue name="On_Cargo_Drone_Macro" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Cargo'" control="'drone_macro'"/>
+			</conditions>
+			<actions>
+				<set_value name="$mid" exact="event.param3"/>
+				<do_if value="not $mid">
+					<set_value name="$mid" exact="event.param"/>
+				</do_if>
+				<do_if value="$mid">
+					<set_value name="$m" exact="macro.{$mid}"/>
+					<do_if value="not $m">
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'MID Cargo drone macro miss id=' + $mid"/>
+					</do_if>
+					<do_elseif value="not md.$cm90.$dronemacros.indexof.{$m}">
+						<append_to_list name="md.$cm90.$dronemacros" exact="$m"/>
+					</do_elseif>
+				</do_if>
+			</actions>
+		</cue>
+
+		<cue name="On_Cargo_Drones_Done" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Cargo'" control="'drones_done'"/>
+			</conditions>
+			<actions>
+				<set_value name="$row" exact="md.$cm90.$cargocur"/>
+				<do_if value="$row?">
+					<set_value name="$ship" exact="$row.$ship"/>
+					<set_value name="$macs" exact="md.$cm90.$dronemacros"/>
+					<set_value name="$n" exact="$macs.count"/>
+					<do_if value="$ship.exists and $n gt 0">
+						<set_value name="$max" exact="$ship.units.maxcount"/>
+						<do_if value="$max gt 0">
+							<set_value name="$share" exact="($max / $n)i"/>
+							<set_value name="$wantsum" exact="0"/>
+							<do_for_each name="$m" in="$macs">
+								<set_value name="$have" exact="$ship.ammostorage.{$m}.count"/>
+								<set_value name="$want" exact="$share - $have"/>
+								<do_if value="$want gt 0">
+									<add_ammo object="$ship" macro="$m" amount="$want"/>
+									<set_value name="$wantsum" exact="$wantsum + $want"/>
+								</do_if>
+							</do_for_each>
+							<set_value name="$aftersum" exact="0"/>
+							<do_for_each name="$m2" in="$macs">
+								<set_value name="$aftersum" exact="$aftersum + $ship.ammostorage.{$m2}.count"/>
+							</do_for_each>
+							<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cargo drones done ship=' + $ship + ' types=' + $n + ' max=' + $max + ' share=' + $share + ' want=' + $wantsum + ' after_have_sum=' + $aftersum"/>
+						</do_if>
+						<do_else>
+							<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cargo drones skip no unit capacity max=' + $max"/>
+						</do_else>
+					</do_if>
+					<do_else>
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Cargo drones none compatible or no ship n=' + $n"/>
+					</do_else>
+				</do_if>
+				<signal_cue_instantly cue="Finish_Cargo_Row"/>
+			</actions>
+		</cue>
+
+		<cue name="Finish_Cargo_Row" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="$row" exact="md.$cm90.$cargocur"/>
+				<do_if value="$row? and md.$cm90.$cargoqueue?">
+					<remove_from_list name="md.$cm90.$cargoqueue" exact="$row"/>
+				</do_if>
+				<set_value name="md.$cm90.$cargocur" exact="null"/>
+				<set_value name="md.$cm90.$cargobusy" exact="false"/>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'LOW Cargo row done left=' + @md.$cm90.$cargoqueue.count"/>
+				<signal_cue_instantly cue="Process_Cargo"/>
+			</actions>
+		</cue>
+	</cues>
+</mdscript>

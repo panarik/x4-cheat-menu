@@ -1,0 +1,282 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions orchestration. Owns md.$cm90.$advr only.
+  Engine primitives live behind versioned adapters in md/expeditions/tools/.
+  Scenarios compose tools through $exp_request/$exp_result; no direct ship/faction/loadout/order calls here.
+-->
+<mdscript name="cm90_adv_logic" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+	<cues>
+		<cue name="Ensure_State" instantiate="true" namespace="this">
+			<conditions><event_cue_signalled/></conditions>
+			<actions>
+				<do_if value="not md.$cm90.$advr?">
+					<set_value name="md.$cm90.$advr" exact="table[$active = false, $busy = false, $ticking = false, $sid = 'pirate', $wave = 0, $facid = 'scaleplate', $rkeys = [], $waves = [], $waveplan = [], $wships = [], $dist = 15, $place = 'ahead', $xkm = 0, $ykm = 0, $zkm = 15, $status = 'Idle']"/>
+				</do_if>
+			</actions>
+		</cue>
+
+		<cue name="Start" instantiate="true" namespace="this">
+			<conditions><event_cue_signalled/></conditions>
+			<actions>
+				<signal_cue_instantly cue="Ensure_State"/>
+				<do_if value="md.$cm90.$advr.$active">
+					<set_value name="md.$cm90.$advr.$active" exact="false"/>
+					<set_value name="md.$cm90.$advr.$busy" exact="false"/>
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Adv previous scenario stopped for replacement'"/>
+				</do_if>
+				<do_if value="not md.$cm90.$advr.$active">
+					<set_value name="$sid" exact="event.param.$scen"/>
+					<set_value name="$dist" exact="event.param.$dist"/>
+					<do_if value="not $dist or not ($dist gt 0)"><set_value name="$dist" exact="15"/></do_if>
+					<set_value name="$place" exact="event.param.$place"/>
+					<do_if value="$place != 'abs'"><set_value name="$place" exact="'ahead'"/></do_if>
+					<set_value name="$xkm" exact="event.param.$xkm"/>
+					<set_value name="$ykm" exact="event.param.$ykm"/>
+					<set_value name="$zkm" exact="event.param.$zkm"/>
+					<do_if value="not $xkm?"><set_value name="$xkm" exact="0"/></do_if>
+					<do_if value="not $ykm?"><set_value name="$ykm" exact="0"/></do_if>
+					<do_if value="not $zkm?"><set_value name="$zkm" exact="$dist"/></do_if>
+					<do_if value="md.$cm90.$races.count gt 0 and player.ship? and player.zone?">
+						<set_value name="md.$cm90.$advr.$sid" exact="$sid"/>
+						<set_value name="md.$cm90.$advr.$rkeys" exact="[]"/>
+						<set_value name="md.$cm90.$advr.$waves" exact="[]"/>
+						<set_value name="md.$cm90.$advr.$wships" exact="[]"/>
+						<set_value name="md.$cm90.$advr.$wave" exact="0"/>
+						<set_value name="md.$cm90.$advr.$busy" exact="false"/>
+						<set_value name="md.$cm90.$advr.$dist" exact="$dist"/>
+						<set_value name="md.$cm90.$advr.$place" exact="$place"/>
+						<set_value name="md.$cm90.$advr.$xkm" exact="$xkm"/>
+						<set_value name="md.$cm90.$advr.$ykm" exact="$ykm"/>
+						<set_value name="md.$cm90.$advr.$zkm" exact="$zkm"/>
+						<set_value name="md.$cm90.$advr.$status" exact="'Preparing...'"/>
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Adv start request sid=' + $sid + ' place=' + $place"/>
+						<raise_lua_event name="'CheatMenu90.AdvPrepare'" param="$sid"/>
+					</do_if>
+					<do_else>
+						<set_value name="md.$cm90.$advr.$status" exact="'Ship catalog or player location is not ready'"/>
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Adv start refused races=' + md.$cm90.$races.count + ' ship=' + player.ship? + ' zone=' + player.zone?"/>
+					</do_else>
+				</do_if>
+			</actions>
+		</cue>
+
+		<cue name="On_Meta_Fac" instantiate="true" namespace="this">
+			<conditions><event_ui_triggered screen="'CM90Adv'" control="'adv_fac'"/></conditions>
+			<actions><set_value name="$v" exact="event.param3"/><do_if value="not $v"><set_value name="$v" exact="event.param"/></do_if><set_value name="md.$cm90.$advr.$facid" exact="$v"/></actions>
+		</cue>
+		<cue name="On_Meta_RKey" instantiate="true" namespace="this">
+			<conditions><event_ui_triggered screen="'CM90Adv'" control="'adv_rkey'"/></conditions>
+			<actions><set_value name="$v" exact="event.param3"/><do_if value="not $v"><set_value name="$v" exact="event.param"/></do_if><append_to_list name="md.$cm90.$advr.$rkeys" exact="$v"/></actions>
+		</cue>
+		<cue name="On_Wave_Time" instantiate="true" namespace="this">
+			<conditions><event_ui_triggered screen="'CM90Adv'" control="'adv_wave_time'"/></conditions>
+			<actions><set_value name="$v" exact="event.param3"/><do_if value="not $v"><set_value name="$v" exact="event.param"/></do_if><set_value name="md.$cm90.$pend_adv_wtime" exact="$v"/></actions>
+		</cue>
+		<cue name="On_Wave_Msg" instantiate="true" namespace="this">
+			<conditions><event_ui_triggered screen="'CM90Adv'" control="'adv_wave_msg'"/></conditions>
+			<actions><set_value name="$v" exact="event.param3"/><do_if value="not $v"><set_value name="$v" exact="event.param"/></do_if><append_to_list name="md.$cm90.$advr.$waves" exact="table[$time = md.$cm90.$pend_adv_wtime, $msg = $v]"/></actions>
+		</cue>
+
+		<cue name="On_Adv_Ready" instantiate="true" namespace="this">
+			<conditions><event_ui_triggered screen="'CM90Adv'" control="'adv_ready'"/></conditions>
+			<actions>
+				<set_value name="$v" exact="event.param3"/><do_if value="not $v"><set_value name="$v" exact="event.param"/></do_if>
+				<do_if value="$v == '1' and md.$cm90.$advr.$waves.count gt 0">
+					<set_value name="md.$cm90.$advr.$active" exact="true"/>
+					<signal_cue_instantly cue="Do_Next_Wave"/>
+					<do_if value="not md.$cm90.$advr.$ticking"><set_value name="md.$cm90.$advr.$ticking" exact="true"/><signal_cue_instantly cue="Wave_Tick"/></do_if>
+				</do_if>
+				<do_else><set_value name="md.$cm90.$advr.$status" exact="'Scenario data failed — see log'"/><signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Adv prepare failed'"/></do_else>
+			</actions>
+		</cue>
+
+		<cue name="Do_Next_Wave" instantiate="true" namespace="this">
+			<conditions><event_cue_signalled/></conditions>
+			<actions>
+				<do_if value="md.$cm90.$advr.$active">
+					<set_value name="md.$cm90.$advr.$busy" exact="true"/>
+					<set_value name="md.$cm90.$advr.$wave" exact="md.$cm90.$advr.$wave + 1"/>
+					<set_value name="md.$cm90.$advr.$waveplan" exact="[]"/>
+					<set_value name="md.$cm90.$advr.$wships" exact="[]"/>
+					<set_value name="md.$cm90.$pend_adv_size" exact="''"/>
+					<set_value name="$avail" exact="''"/>
+					<do_for_each name="$sz" in="['s', 'm', 'l', 'xl']">
+						<set_value name="$seg" exact="''"/>
+						<do_for_each name="$rk" in="md.$cm90.$advr.$rkeys">
+							<do_for_each name="$b" in="md.$cm90.$races">
+								<do_if value="$b.$key == $rk">
+									<set_value name="$lst" exact="[]"/>
+									<do_if value="$sz == 's'"><set_value name="$lst" exact="$b.$s"/></do_if>
+									<do_if value="$sz == 'm'"><set_value name="$lst" exact="$b.$m"/></do_if>
+									<do_if value="$sz == 'l'"><set_value name="$lst" exact="$b.$l"/></do_if>
+									<do_if value="$sz == 'xl'"><set_value name="$lst" exact="$b.$xl"/></do_if>
+									<do_if value="$lst and $lst.count gt 0"><do_if value="$seg != ''"><set_value name="$seg" exact="$seg + ','"/></do_if><set_value name="$seg" exact="$seg + $rk + ':' + $lst.count"/></do_if>
+								</do_if>
+							</do_for_each>
+						</do_for_each>
+						<set_value name="$avail" exact="$avail + $seg + ';'"/>
+					</do_for_each>
+					<raise_lua_event name="'CheatMenu90.AdvPlan'" param="md.$cm90.$advr.$sid + '|' + md.$cm90.$advr.$wave + '|' + $avail"/>
+				</do_if>
+			</actions>
+		</cue>
+		<cue name="On_Plan_Size" instantiate="true" namespace="this">
+			<conditions><event_ui_triggered screen="'CM90Adv'" control="'adv_size'"/></conditions>
+			<actions><set_value name="$v" exact="event.param3"/><do_if value="not $v"><set_value name="$v" exact="event.param"/></do_if><set_value name="md.$cm90.$pend_adv_size" exact="$v"/></actions>
+		</cue>
+		<cue name="On_Plan_Key" instantiate="true" namespace="this">
+			<conditions><event_ui_triggered screen="'CM90Adv'" control="'adv_key'"/></conditions>
+			<actions><set_value name="$v" exact="event.param3"/><do_if value="not $v"><set_value name="$v" exact="event.param"/></do_if><append_to_list name="md.$cm90.$advr.$waveplan" exact="table[$key = $v, $size = md.$cm90.$pend_adv_size]"/></actions>
+		</cue>
+
+		<cue name="On_Plan_Done" instantiate="true" namespace="this">
+			<conditions><event_ui_triggered screen="'CM90Adv'" control="'adv_plan_done'"/></conditions>
+			<actions>
+				<signal_cue_instantly cue="Ensure_State"/>
+				<do_if value="md.$cm90.$advr.$active">
+					<set_value name="$widx" exact="md.$cm90.$advr.$wave"/><set_value name="$w" exact="md.$cm90.$advr.$waves.{$widx}"/>
+					<set_value name="$spawned" exact="0"/>
+					<do_all exact="md.$cm90.$advr.$waveplan.count" counter="$i">
+						<set_value name="$it" exact="md.$cm90.$advr.$waveplan.{$i}"/><set_value name="$bucket" exact="null"/>
+						<do_for_each name="$b" in="md.$cm90.$races"><do_if value="not $bucket and $b.$key == $it.$key"><set_value name="$bucket" exact="$b"/></do_if></do_for_each>
+						<do_if value="$bucket">
+							<set_value name="$mlist" exact="[]"/>
+							<do_if value="$it.$size == 's'"><set_value name="$mlist" exact="$bucket.$s"/></do_if>
+							<do_if value="$it.$size == 'm'"><set_value name="$mlist" exact="$bucket.$m"/></do_if>
+							<do_if value="$it.$size == 'l'"><set_value name="$mlist" exact="$bucket.$l"/></do_if>
+							<do_if value="$it.$size == 'xl'"><set_value name="$mlist" exact="$bucket.$xl"/></do_if>
+							<do_if value="$mlist and $mlist.count gt 0">
+								<set_value name="$idx" exact="(($i - 1) % $mlist.count) + 1"/><set_value name="$ware" exact="$mlist.{$idx}"/>
+								<set_value name="$macro" exact="@$ware.objectmacro"/><do_if value="not $macro"><set_value name="$macro" exact="@$ware.component"/></do_if>
+								<set_value name="$col" exact="($i - 1) - (($i - 1) / 5)i * 5"/>
+								<set_value name="$row3" exact="(($i - 1) - $col) / 5"/>
+								<set_value name="$xkm" exact="md.$cm90.$advr.$xkm + ($col - 2) * 2"/>
+								<set_value name="$ykm" exact="md.$cm90.$advr.$ykm + $row3"/>
+								<set_value name="$zkm" exact="md.$cm90.$advr.$zkm"/>
+								<set_value name="$exp_request" exact="table[$macro = $macro, $factionid = md.$cm90.$advr.$facid, $fallback = 'ownerless', $place = md.$cm90.$advr.$place, $xkm = $xkm, $ykm = $ykm, $zkm = $zkm, $distancekm = md.$cm90.$advr.$dist]"/>
+								<include_actions ref="md.cm90_exp_ship_tools.Create"/>
+								<set_value name="$ship_create" exact="$exp_result"/><set_value name="$born" exact="$ship_create.$ship"/>
+								<do_if value="$ship_create.$ok and $born? and $born.exists">
+									<set_value name="$exp_request" exact="table[$ship = $born, $faction = $ship_create.$faction, $target = player.ship, $level = 1.0, $skill = 15]"/>
+									<include_actions ref="md.cm90_exp_hostile_tools.PrepareHostile"/>
+									<set_value name="$ship_prepare" exact="$exp_result"/>
+									<do_if value="$ship_prepare.$ok">
+										<append_to_list name="md.$cm90.$advr.$wships" exact="$born"/><set_value name="$spawned" exact="$spawned + 1"/>
+									</do_if>
+									<do_else><signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Adv ship prepare failed error=' + $ship_prepare.$error + ' ship=' + $born"/></do_else>
+								</do_if>
+								<do_else><signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Adv ship create failed error=' + $ship_create.$error + ' macro=' + @$macro.id"/></do_else>
+							</do_if>
+						</do_if>
+					</do_all>
+					<set_value name="md.$cm90.$advr.$busy" exact="false"/>
+					<set_value name="md.$cm90.$advr.$deadline" exact="player.age + ($w.$time * 1s)"/>
+					<set_value name="md.$cm90.$advr.$status" exact="'Wave ' + md.$cm90.$advr.$wave + '/' + md.$cm90.$advr.$waves.count + ' — enemies on approach'"/>
+					<show_notification text="$w.$msg" timeout="9s" priority="8"/>
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Adv wave spawned wave=' + md.$cm90.$advr.$wave + ' spawned=' + $spawned + ' fac=' + md.$cm90.$advr.$facid"/>
+					<do_if value="md.$cm90.$advr.$wave == 1">
+						<set_value name="$pilot_ent" exact="null"/><do_for_each name="$s" in="md.$cm90.$advr.$wships"><do_if value="not $pilot_ent and $s.pilot"><set_value name="$pilot_ent" exact="$s.pilot"/></do_if></do_for_each>
+						<signal_cue_instantly cue="Do_Comm_And_Face" param="table[$pilot = $pilot_ent, $line = 1]"/>
+					</do_if>
+					<do_if value="md.$cm90.$advr.$wave == 2"><signal_cue_instantly cue="Test_Betty" param="[1, 30224520]"/></do_if>
+					<do_if value="md.$cm90.$advr.$wave gt 2"><signal_cue_instantly cue="Test_Betty" param="[2, 30251205]"/></do_if>
+				</do_if>
+			</actions>
+		</cue>
+
+		<!-- delay belongs directly on cue, never inside actions (engine XSD contract). -->
+		<cue name="Wave_Tick" instantiate="true" namespace="this">
+			<delay exact="5s"/>
+			<conditions><event_cue_signalled/></conditions>
+			<actions>
+				<do_if value="md.$cm90.$advr.$active and not md.$cm90.$advr.$busy">
+					<set_value name="$alive" exact="0"/>
+					<do_for_each name="$s" in="md.$cm90.$advr.$wships"><do_if value="$s? and $s.exists"><set_value name="$alive" exact="$alive + 1"/></do_if></do_for_each>
+					<set_value name="$advance" exact="false"/>
+					<do_if value="$alive lt 1"><set_value name="$advance" exact="true"/></do_if>
+					<do_if value="player.age gt md.$cm90.$advr.$deadline and md.$cm90.$advr.$wave lt md.$cm90.$advr.$waves.count"><set_value name="$advance" exact="true"/></do_if>
+					<do_if value="$advance">
+						<do_if value="md.$cm90.$advr.$wave lt md.$cm90.$advr.$waves.count">
+							<signal_cue_instantly cue="Do_Next_Wave"/>
+						</do_if>
+						<do_else>
+							<set_value name="md.$cm90.$advr.$active" exact="false"/><set_value name="md.$cm90.$advr.$status" exact="'Expedition complete — sector clear'"/>
+							<show_notification text="'Expedition complete! All hostile waves neutralized.'" timeout="12s" priority="9"/>
+							<signal_cue_instantly cue="Test_Betty" param="145"/>
+						</do_else>
+					</do_if>
+				</do_if>
+				<do_if value="md.$cm90.$advr.$active"><signal_cue cue="Wave_Tick"/></do_if>
+				<do_else><set_value name="md.$cm90.$advr.$ticking" exact="false"/></do_else>
+			</actions>
+		</cue>
+
+		<cue name="Do_Comm_And_Face" instantiate="true" namespace="this">
+			<conditions><event_cue_signalled/></conditions>
+			<actions>
+				<set_value name="$pilot_ent" exact="event.param.$pilot"/><set_value name="$cline" exact="event.param.$line"/>
+				<do_if value="not $cline"><set_value name="$cline" exact="1"/></do_if>
+				<set_value name="$exp_request" exact="table[$pilot = $pilot_ent, $line = $cline, $caption = 'Fleet Commander']"/>
+				<include_actions ref="md.cm90_exp_comm_tools.Face"/>
+				<do_if value="$exp_result.$ok">
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Adv comm sent ccid=' + $exp_result.$cutsceneid + ' line=' + $cline + ' pilot=' + $pilot_ent"/>
+				</do_if>
+				<do_else><signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Adv comm skipped error=' + $exp_result.$error"/></do_else>
+			</actions>
+		</cue>
+
+		<cue name="Test_Contact" instantiate="true" namespace="this">
+			<conditions><event_cue_signalled/></conditions>
+			<actions>
+				<signal_cue_instantly cue="Ensure_State"/>
+				<set_value name="$tdist" exact="event.param.$dist"/><do_if value="not $tdist or not ($tdist gt 0)"><set_value name="$tdist" exact="15"/></do_if>
+				<set_value name="$place" exact="event.param.$place"/><do_if value="$place != 'abs'"><set_value name="$place" exact="'ahead'"/></do_if>
+				<set_value name="$fid" exact="'buccaneers'"/>
+				<do_if value="event.param.$scen == 'xenon'"><set_value name="$fid" exact="'xenon'"/></do_if>
+				<do_if value="event.param.$scen == 'khaak'"><set_value name="$fid" exact="'khaak'"/></do_if>
+				<do_if value="event.param.$scen == 'terran'"><set_value name="$fid" exact="'terran'"/></do_if>
+				<!-- Test uses a known vanilla hull, never the first modded catalog entry. -->
+				<set_value name="$macro" exact="macro.ship_arg_s_racer_01_a_macro"/>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Adv test begin place=' + $place + ' fac=' + $fid + ' macro=' + @$macro.id + ' dist=' + $tdist"/>
+				<do_if value="not $macro"><set_value name="md.$cm90.$advr.$status" exact="'Test failed: hull not found'"/><signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Adv test aborted: no macro'"/></do_if>
+				<do_elseif value="not player.ship? or not player.zone?"><set_value name="md.$cm90.$advr.$status" exact="'Test failed: player ship/zone unavailable'"/></do_elseif>
+				<do_else>
+					<set_value name="$xkm" exact="0"/><set_value name="$ykm" exact="0"/><set_value name="$zkm" exact="$tdist"/>
+					<do_if value="$place == 'abs'"><set_value name="$xkm" exact="event.param.$xkm"/><set_value name="$ykm" exact="event.param.$ykm"/><set_value name="$zkm" exact="event.param.$zkm"/></do_if>
+					<set_value name="$exp_request" exact="table[$macro = $macro, $factionid = $fid, $fallback = 'ownerless', $place = $place, $xkm = $xkm, $ykm = $ykm, $zkm = $zkm, $distancekm = $tdist]"/>
+					<include_actions ref="md.cm90_exp_ship_tools.Create"/>
+					<set_value name="$ship_create" exact="$exp_result"/><set_value name="$born" exact="$ship_create.$ship"/>
+					<do_if value="$ship_create.$ok and $born? and $born.exists">
+						<set_value name="$exp_request" exact="table[$ship = $born, $faction = $ship_create.$faction, $target = player.ship, $level = 1.0, $skill = 15]"/>
+						<include_actions ref="md.cm90_exp_hostile_tools.PrepareHostile"/>
+						<set_value name="$ship_prepare" exact="$exp_result"/>
+						<do_if value="$ship_prepare.$ok">
+							<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Adv spawn hull ok ship=' + $born + ' pilot=' + $born.pilot + ' pos=' + $born.position + ' playerpos=' + player.ship.position + ' equipped=' + $ship_prepare.$equipped"/>
+							<signal_cue_instantly cue="Test_Betty" param="[22, 505]"/>
+							<do_if value="$born.pilot"><signal_cue_instantly cue="Do_Comm_And_Face" param="table[$pilot = $born.pilot, $line = 1]"/></do_if>
+							<set_value name="md.$cm90.$advr.$status" exact="'Test contact running — enemy on approach'"/>
+							<set_value name="md.$cm90.$advr.$active" exact="false"/>
+						</do_if>
+						<do_else><set_value name="md.$cm90.$advr.$status" exact="'Test failed: hostile setup failed — see log'"/><signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Adv prepare FAILED error=' + $ship_prepare.$error"/></do_else>
+					</do_if>
+					<do_else><set_value name="md.$cm90.$advr.$status" exact="'Test failed: ship was not created — see log'"/><signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Adv spawn hull FAILED error=' + $ship_create.$error + ' macro=' + @$macro.id + ' fac=' + $fid"/></do_else>
+				</do_else>
+			</actions>
+		</cue>
+
+		<cue name="Test_Betty" instantiate="true" namespace="this">
+			<conditions><event_cue_signalled/></conditions>
+			<actions>
+				<set_value name="$bline" exact="event.param"/><do_if value="not $bline"><set_value name="$bline" exact="[22, 505]"/></do_if>
+				<set_value name="$exp_request" exact="table[$line = $bline]"/>
+				<include_actions ref="md.cm90_exp_betty_tools.Betty"/>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Adv Betty speak line=' + $bline + ' ok=' + $exp_result.$ok + ' error=' + $exp_result.$error"/>
+			</actions>
+		</cue>
+
+		<cue name="Abort" instantiate="true" namespace="this">
+			<conditions><event_cue_signalled/></conditions>
+			<actions><signal_cue_instantly cue="Ensure_State"/><set_value name="md.$cm90.$advr.$active" exact="false"/><set_value name="md.$cm90.$advr.$busy" exact="false"/><set_value name="md.$cm90.$advr.$status" exact="'Waves stopped (spawned enemies remain)'"/><signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Adv aborted'"/></actions>
+		</cue>
+	</cues>
+</mdscript>

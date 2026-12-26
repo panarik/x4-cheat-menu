@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions mission creation tool v1.
+  include_actions ref="md.cm90_exp_mission_create_tools.Create"
+  Input: $exp_request = table[$missioncue, $name, $description, $type = missiontype.plot,
+                              $faction = faction.player, $opposingfaction, $difficulty = level.medium,
+                              $abortable = false, $activate = true,
+                              $briefing = table[$step = 1, $action, $text, $customaction,
+                                                $object OR $group, $offset, $radius = 25km]]
+         $missioncue must be a real cue reference, normally this, never a string.
+         With $briefing, create_mission owns the briefing and immediately activates it
+         through set_objective_from_briefing. Navigation uses showunknownpath=true.
+  Output: $exp_result = table[$tool, $version, $ok, $error, $missioncue, $step]
+-->
+<mdscript name="cm90_exp_mission_create_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Create">
+      <actions>
+        <set_value name="$mc_req" exact="$exp_request"/>
+        <set_value name="$mc_error" exact="''"/>
+        <set_value name="$mc_step" exact="null"/>
+        <do_if value="not $mc_req.$type?"><set_value name="$mc_req.$type" exact="missiontype.plot"/></do_if>
+        <do_if value="not $mc_req.$description?"><set_value name="$mc_req.$description" exact="''"/></do_if>
+        <do_if value="not $mc_req.$faction?"><set_value name="$mc_req.$faction" exact="faction.player"/></do_if>
+        <do_if value="not $mc_req.$opposingfaction?"><set_value name="$mc_req.$opposingfaction" exact="null"/></do_if>
+        <do_if value="not $mc_req.$difficulty?"><set_value name="$mc_req.$difficulty" exact="level.medium"/></do_if>
+        <do_if value="not $mc_req.$abortable?"><set_value name="$mc_req.$abortable" exact="false"/></do_if>
+        <do_if value="not $mc_req.$activate?"><set_value name="$mc_req.$activate" exact="true"/></do_if>
+
+        <do_if value="not $mc_req.$missioncue?"><set_value name="$mc_error" exact="'mission_cue_missing'"/></do_if>
+        <do_elseif value="not $mc_req.$name? or $mc_req.$name == ''"><set_value name="$mc_error" exact="'mission_name_missing'"/></do_elseif>
+        <do_elseif value="$mc_req.$briefing? and (not $mc_req.$briefing.$object? and not $mc_req.$briefing.$group? or $mc_req.$briefing.$object? and $mc_req.$briefing.$group?)"><set_value name="$mc_error" exact="'briefing_exactly_one_target_required'"/></do_elseif>
+        <do_elseif value="$mc_req.$briefing? and not $mc_req.$briefing.$action?"><set_value name="$mc_error" exact="'briefing_action_missing'"/></do_elseif>
+        <do_elseif value="$mc_req.$briefing? and $mc_req.$briefing.$action == objective.custom and not $mc_req.$briefing.$customaction?"><set_value name="$mc_error" exact="'briefing_customaction_missing'"/></do_elseif>
+        <do_else>
+          <do_if value="not $mc_req.$briefing?">
+            <create_mission cue="$mc_req.$missioncue" name="$mc_req.$name" description="$mc_req.$description" type="$mc_req.$type" faction="$mc_req.$faction" opposingfaction="$mc_req.$opposingfaction" difficulty="$mc_req.$difficulty" abortable="$mc_req.$abortable" activate="$mc_req.$activate"/>
+          </do_if>
+          <do_else>
+            <set_value name="$mc_briefing" exact="$mc_req.$briefing"/>
+            <do_if value="not $mc_briefing.$step?"><set_value name="$mc_briefing.$step" exact="1"/></do_if>
+            <do_if value="not $mc_briefing.$text?"><set_value name="$mc_briefing.$text" exact="''"/></do_if>
+            <do_if value="not $mc_briefing.$customaction?"><set_value name="$mc_briefing.$customaction" exact="''"/></do_if>
+            <do_if value="not $mc_briefing.$offset?"><set_value name="$mc_briefing.$offset" exact="null"/></do_if>
+            <do_if value="not $mc_briefing.$radius?"><set_value name="$mc_briefing.$radius" exact="25km"/></do_if>
+            <set_value name="$mc_step" exact="$mc_briefing.$step"/>
+            <do_if value="$mc_briefing.$object?">
+              <create_mission cue="$mc_req.$missioncue" name="$mc_req.$name" description="$mc_req.$description" type="$mc_req.$type" faction="$mc_req.$faction" opposingfaction="$mc_req.$opposingfaction" difficulty="$mc_req.$difficulty" abortable="$mc_req.$abortable" activate="$mc_req.$activate">
+                <briefing>
+                  <objective step="$mc_briefing.$step" action="$mc_briefing.$action" customaction="$mc_briefing.$customaction" text="$mc_briefing.$text" object="$mc_briefing.$object" offset="$mc_briefing.$offset" radius="$mc_briefing.$radius" showunknownpath="true"/>
+                </briefing>
+              </create_mission>
+            </do_if>
+            <do_else>
+              <create_mission cue="$mc_req.$missioncue" name="$mc_req.$name" description="$mc_req.$description" type="$mc_req.$type" faction="$mc_req.$faction" opposingfaction="$mc_req.$opposingfaction" difficulty="$mc_req.$difficulty" abortable="$mc_req.$abortable" activate="$mc_req.$activate">
+                <briefing>
+                  <objective step="$mc_briefing.$step" action="$mc_briefing.$action" customaction="$mc_briefing.$customaction" text="$mc_briefing.$text" group="$mc_briefing.$group" offset="$mc_briefing.$offset" radius="$mc_briefing.$radius" showunknownpath="true"/>
+                </briefing>
+              </create_mission>
+            </do_else>
+            <set_objective_from_briefing cue="$mc_req.$missioncue" step="$mc_briefing.$step"/>
+          </do_else>
+        </do_else>
+        <set_value name="$mc_hasmission" exact="false"/>
+        <set_value name="$mc_hasguidance" exact="false"/>
+        <do_if value="$mc_error == ''">
+          <set_value name="$mc_hasmission" exact="$mc_req.$missioncue.hasmission"/>
+          <set_value name="$mc_hasguidance" exact="$mc_req.$missioncue.hasguidance"/>
+          <do_if value="not $mc_hasmission"><set_value name="$mc_error" exact="'mission_not_registered'"/></do_if>
+          <do_elseif value="$mc_req.$activate and not $mc_hasguidance"><set_value name="$mc_error" exact="'mission_guidance_missing'"/></do_elseif>
+        </do_if>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool mission.create ok=' + ($mc_error == '') + ' error=' + $mc_error + ' cue=' + $mc_req.$missioncue + ' hasmission=' + $mc_hasmission + ' hasguidance=' + $mc_hasguidance + ' step=' + $mc_step"/>
+        <set_value name="$exp_result" exact="table[$tool = 'mission.create', $version = 2, $ok = $mc_error == '', $error = $mc_error, $missioncue = $mc_req.$missioncue, $hasmission = $mc_hasmission, $hasguidance = $mc_hasguidance, $step = $mc_step]"/>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

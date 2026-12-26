@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="cm90_microscene_xenon_intercept" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <!-- Xenon intercept wave: Pilgrim (Helios E) with 5% hull floor protected from t=0; wave of 1x Xenon H (L) + 3x Xenon B corvettes (M) holds 5s then attacks Pilgrim.
+       Reusable Spawn_Wave library provides just the 4-ship reinforcement composition (used by phase-6 triggers). -->
+  <cues>
+    <library name="Spawn_Attacker"><actions>
+      <!-- Input: $ms_request = table[$macro, $name, $xkm, $ykm, $zkm, $place?, $distancekm?] -->
+      <set_value name="$sa_macro" exact="$ms_request.$macro"/>
+      <set_value name="$sa_dist" exact="15"/><do_if value="$ms_request.$distancekm?"><set_value name="$sa_dist" exact="$ms_request.$distancekm"/></do_if>
+      <set_value name="$sa_place" exact="'ahead'"/><do_if value="$ms_request.$place?"><set_value name="$sa_place" exact="$ms_request.$place"/></do_if>
+      <set_value name="$exp_request" exact="table[$macro = $ms_request.$macro, $factionid = 'xenon', $place = $sa_place, $distancekm = $sa_dist, $xkm = $ms_request.$xkm, $ykm = $ms_request.$ykm, $zkm = $ms_request.$zkm]"/>
+      <include_actions ref="md.cm90_exp_ship_tools.Create"/>
+      <set_value name="$sa_ship" exact="$exp_result.$ship"/>
+      <do_if value="$exp_result.$ok">
+        <set_value name="$exp_request" exact="table[$object = $sa_ship, $name = $ms_request.$name]"/><include_actions ref="md.cm90_exp_name_tools.Set"/>
+      </do_if>
+      <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO xenon_intercept wave spawn name=' + $ms_request.$name + ' macro=' + @$sa_macro.id + ' ok=' + $exp_result.$ok + ' ship=' + $sa_ship + ' age=' + player.age"/>
+    </actions></library>
+
+    <library name="Spawn_Wave"><actions>
+      <!-- Input: $ms_request = table[$place = 'ahead', $distancekm = 15] ; Output: $ms_result = table[$ok, $error, $xenon] -->
+      <set_value name="$sw_req" exact="$ms_request"/>
+      <set_value name="$sw_dist" exact="15"/><do_if value="$sw_req.$distancekm?"><do_if value="$sw_req.$distancekm != null"><set_value name="$sw_dist" exact="$sw_req.$distancekm"/></do_if></do_if>
+      <set_value name="$sw_place" exact="'ahead'"/><do_if value="$sw_req.$place?"><do_if value="$sw_req.$place != null"><set_value name="$sw_place" exact="$sw_req.$place"/></do_if></do_if>
+      <set_value name="$sw_x1" exact="null"/><set_value name="$sw_x2" exact="null"/><set_value name="$sw_x3" exact="null"/><set_value name="$sw_x4" exact="null"/>
+      <set_value name="$ms_request" exact="table[$macro = macro.ship_xen_l_terraformer_01_a_macro, $name = 'Xenon H (L)', $xkm = -2.5, $ykm = 0.6, $zkm = 2, $place = $sw_place, $distancekm = $sw_dist]"/><include_actions ref="md.cm90_microscene_xenon_intercept.Spawn_Attacker"/><set_value name="$sw_x1" exact="$sa_ship"/>
+      <set_value name="$ms_request" exact="table[$macro = macro.ship_xen_m_corvette_01_a_macro, $name = 'Xenon B1 (M)', $xkm = -1.0, $ykm = -0.4, $zkm = 0, $place = $sw_place, $distancekm = $sw_dist]"/><include_actions ref="md.cm90_microscene_xenon_intercept.Spawn_Attacker"/><set_value name="$sw_x2" exact="$sa_ship"/>
+      <set_value name="$ms_request" exact="table[$macro = macro.ship_xen_m_corvette_01_a_macro, $name = 'Xenon B2 (M)', $xkm = 1.0, $ykm = 0.5, $zkm = 0, $place = $sw_place, $distancekm = $sw_dist]"/><include_actions ref="md.cm90_microscene_xenon_intercept.Spawn_Attacker"/><set_value name="$sw_x3" exact="$sa_ship"/>
+      <set_value name="$ms_request" exact="table[$macro = macro.ship_xen_m_corvette_01_a_macro, $name = 'Xenon B3 (M)', $xkm = 2.5, $ykm = -0.3, $zkm = 1.5, $place = $sw_place, $distancekm = $sw_dist]"/><include_actions ref="md.cm90_microscene_xenon_intercept.Spawn_Attacker"/><set_value name="$sw_x4" exact="$sa_ship"/>
+      <set_value name="$xen_list" exact="[]"/>
+      <do_if value="$sw_x1 != null"><do_if value="$sw_x1.exists"><append_to_list name="$xen_list" exact="$sw_x1"/></do_if></do_if>
+      <do_if value="$sw_x2 != null"><do_if value="$sw_x2.exists"><append_to_list name="$xen_list" exact="$sw_x2"/></do_if></do_if>
+      <do_if value="$sw_x3 != null"><do_if value="$sw_x3.exists"><append_to_list name="$xen_list" exact="$sw_x3"/></do_if></do_if>
+      <do_if value="$sw_x4 != null"><do_if value="$sw_x4.exists"><append_to_list name="$xen_list" exact="$sw_x4"/></do_if></do_if>
+      <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO xenon_intercept Spawn_Wave count=' + $xen_list.count + ' dist=' + $sw_dist + ' age=' + player.age"/>
+      <set_value name="$ms_result" exact="table[$ok = $xen_list.count == 4, $error = (if $xen_list.count == 4 then '' else 'wave_incomplete'), $xenon = $xen_list]"/>
+    </actions></library>
+
+    <cue name="Start" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <signal_cue_instantly cue="Stop"/>
+      <set_value name="$ict_dist" exact="15"/><do_if value="event.param.$dist?"><set_value name="$ict_dist" exact="event.param.$dist"/></do_if>
+      <set_value name="$ict_dist" exact="$ict_dist"/>
+
+      <!-- Pilgrim (Helios E) spawns stationary ahead; protected by 5% hull floor immediately. -->
+      <set_value name="$ms_request" exact="table[$place = 'ahead', $distancekm = $ict_dist, $xkm = 0, $ykm = 0, $zkm = 0]"/>
+      <include_actions ref="md.cm90_microscene_pilgrim_reveal.Spawn"/>
+      <set_value name="$ict_pilgrim" exact="$ms_result.$ship"/>
+      <set_value name="$ict_pok" exact="$ms_result.$ok"/>
+      <set_value name="$ict_perr" exact="$ms_result.$error"/>
+      <do_if value="$ict_pok">
+        <set_value name="$exp_request" exact="table[$ship = $ict_pilgrim, $floor = 5]"/><include_actions ref="md.cm90_exp_hull_floor_tools.Set"/>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO xenon_intercept Pilgrim hull floor applied ok=' + $exp_result.$ok + ' floor=' + $exp_result.$floor + ' ship=' + $ict_pilgrim + ' age=' + player.age"/>
+      </do_if>
+
+      <set_value name="$xen_list" exact="[]"/>
+      <do_if value="$ict_pok">
+        <set_value name="$ms_request" exact="table[$place = 'ahead', $distancekm = $ict_dist]"/><include_actions ref="md.cm90_microscene_xenon_intercept.Spawn_Wave"/>
+        <set_value name="$xen_list" exact="$ms_result.$xenon"/>
+      </do_if>
+      <set_value name="$all_ships" exact="[]"/>
+      <do_for_each name="$wxadd" in="$xen_list"><append_to_list name="$all_ships" exact="$wxadd"/></do_for_each>
+      <do_if value="$ict_pok"><append_to_list name="$all_ships" exact="$ict_pilgrim"/></do_if>
+
+      <set_value name="$wave_ok" exact="$ict_pok and $xen_list.count == 4"/>
+      <set_value name="md.$cm90.$micro.$intercept" exact="table[$active = $wave_ok, $pilgrim = $ict_pilgrim, $xenon = $xen_list, $allships = $all_ships, $formation = table[$ships = $xen_list]]"/>
+      <do_if value="$wave_ok">
+        <set_value name="md.$cm90.$micro.$status" exact="'Xenon intercept wave: 1x H (L) + 3x B (M) hold 5s, then attack Pilgrim (min hull 5%)'"/>
+        <signal_cue_instantly cue="Attack"/>
+      </do_if>
+      <do_else>
+        <set_value name="md.$cm90.$micro.$status" exact="'Xenon intercept setup failed: pilgrimerr=' + $ict_perr + ' xenoncount=' + $xen_list.count"/>
+        <signal_cue_instantly cue="Stop"/><set_value name="md.$cm90.$micro.$active" exact="false"/>
+      </do_else>
+    </actions></cue>
+
+    <cue name="Attack" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><delay exact="5s"/><actions>
+      <do_if value="md.$cm90.$micro.$intercept != null">
+        <do_if value="md.$cm90.$micro.$intercept.$active">
+          <set_value name="$ict_target" exact="md.$cm90.$micro.$intercept.$pilgrim"/>
+          <set_value name="$ict_thull" exact="-1"/><do_if value="$ict_target != null"><do_if value="$ict_target.exists"><set_value name="$ict_thull" exact="$ict_target.hullpercentage"/></do_if></do_if>
+          <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO xenon_intercept Attack begin wave=' + md.$cm90.$micro.$intercept.$xenon.count + ' targetexists=' + $ict_target.exists + ' targethull=' + $ict_thull + ' age=' + player.age"/>
+          <do_for_each name="$wx" in="md.$cm90.$micro.$intercept.$xenon">
+            <do_if value="$wx != null"><do_if value="$wx.exists">
+              <set_value name="$exp_request" exact="table[$ship = $wx, $faction = faction.xenon, $target = $ict_target, $level = 0.8]"/><include_actions ref="md.cm90_exp_hostile_tools.PrepareHostile"/>
+              <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO xenon_intercept attacker=' + $wx + ' ok=' + $exp_result.$ok + ' ordered=' + $exp_result.$attack_ordered + ' equipped=' + $exp_result.$equipped + ' order=' + (if $wx.order? then $wx.order.id else 'none') + ' age=' + player.age"/>
+            </do_if></do_if>
+          </do_for_each>
+          <set_value name="md.$cm90.$micro.$status" exact="'Xenon intercept wave active: 4 Xenons attacking Pilgrim (Pilgrim hull floor 5%)'"/>
+        </do_if>
+      </do_if>
+    </actions></cue>
+
+    <cue name="Stop" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <do_if value="md.$cm90.$micro.$intercept != null">
+        <set_value name="$ic_stop" exact="md.$cm90.$micro.$intercept"/>
+        <set_value name="md.$cm90.$micro.$intercept" exact="null"/>
+        <set_value name="$ic_stop.$active" exact="false"/>
+        <set_value name="$ic_pilgrim_clean" exact="$ic_stop.$pilgrim"/>
+        <do_if value="$ic_pilgrim_clean != null"><do_if value="$ic_pilgrim_clean.exists">
+          <set_value name="$exp_request" exact="table[$ship = $ic_pilgrim_clean, $floor = 0]"/><include_actions ref="md.cm90_exp_hull_floor_tools.Set"/>
+        </do_if></do_if>
+        <set_value name="$exp_request" exact="table[$objects = $ic_stop.$allships]"/><include_actions ref="md.cm90_exp_object_remove_tools.Remove"/>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO xenon_intercept Stop removed=' + $exp_result.$count + ' age=' + player.age"/>
+      </do_if>
+    </actions></cue>
+  </cues>
+</mdscript>

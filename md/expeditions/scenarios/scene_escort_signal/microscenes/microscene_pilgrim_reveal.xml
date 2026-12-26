@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="cm90_microscene_pilgrim_reveal" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Spawn"><actions>
+      <set_value name="$pr_req" exact="$ms_request"/><set_value name="$exp_request" exact="table[$macro = macro.ship_par_l_trans_container_03_a_macro, $factionid = 'argon', $place = $pr_req.$place, $distancekm = $pr_req.$distancekm, $xkm = $pr_req.$xkm, $ykm = $pr_req.$ykm, $zkm = $pr_req.$zkm, $pilotmacro = macro.character_argon_female_dyn_uniform_crew_01_macro, $pilotname = 'Mara Venn']"/><include_actions ref="md.cm90_exp_ship_tools.Create"/>
+      <set_value name="$ms_result" exact="$exp_result"/><signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO pilgrim.Spawn ok=' + $ms_result.$ok + ' error=' + $ms_result.$error + ' ship=' + $ms_result.$ship + ' pos=' + (if $ms_result.$ship? and $ms_result.$ship.exists then $ms_result.$ship.position else null) + ' age=' + player.age"/><do_if value="$ms_result.$ok"><set_value name="$exp_request" exact="table[$object = $ms_result.$ship, $name = 'Pilgrim']"/><include_actions ref="md.cm90_exp_name_tools.Set"/></do_if>
+      <set_value name="$ms_result.$mara" exact="if $ms_result.$ship? then $ms_result.$ship.pilot else null"/>
+    </actions></library>
+
+    <cue name="Start" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <signal_cue_instantly cue="Stop"/><set_value name="$ms_request" exact="table[$place = event.param.$place, $distancekm = event.param.$dist, $xkm = event.param.$xkm, $ykm = event.param.$ykm, $zkm = event.param.$zkm]"/><include_actions ref="md.cm90_microscene_pilgrim_reveal.Spawn"/>
+      <set_value name="md.$cm90.$micro.$reveal" exact="table[$active = $ms_result.$ok, $ship = $ms_result.$ship, $mara = $ms_result.$mara]"/>
+      <do_if value="$ms_result.$ok">
+        <set_value name="$exp_request" exact="table[$text = 'Unstable transponder detected: survey vessel Pilgrim.']"/><include_actions ref="md.cm90_exp_signal_tools.Pulse"/>
+        <set_value name="$exp_request" exact="table[$line = 22, $priority = 90, $caninterrupt = false]"/><include_actions ref="md.cm90_exp_betty_tools.Betty"/>
+        <set_value name="md.$cm90.$micro.$status" exact="'Pilgrim reveal: Betty incoming call, then Venn transmission'"/>
+        <signal_cue_instantly cue="Beat9"/>
+      </do_if>
+      <do_else><set_value name="md.$cm90.$micro.$active" exact="false"/><set_value name="md.$cm90.$micro.$status" exact="'Pilgrim reveal failed: ' + $ms_result.$error"/></do_else>
+    </actions></cue>
+    <!-- Betty's short line 22 ('Incoming call') plays first in clear audio; Mara opens 3.5s later. -->
+    <cue name="Beat9" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><delay exact="3.5s"/><actions>
+      <do_if value="md.$cm90.$micro.$reveal != null"><do_if value="md.$cm90.$micro.$reveal.$active">
+        <set_value name="$exp_request" exact="table[$pilot = md.$cm90.$micro.$reveal.$ship.pilot, $line = 9, $caption = 'CAPTAIN MARA VENN // PILGRIM', $page = 359501]"/><include_actions ref="md.cm90_exp_comm_tools.Face"/>
+        <signal_cue_instantly cue="Second"/>
+      </do_if></do_if>
+    </actions></cue>
+    <cue name="Second" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><delay exact="7s"/><actions>
+      <do_if value="md.$cm90.$micro.$reveal != null"><do_if value="md.$cm90.$micro.$reveal.$active">
+        <set_value name="$exp_request" exact="table[$pilot = md.$cm90.$micro.$reveal.$ship.pilot, $line = 10, $caption = 'CAPTAIN MARA VENN // PILGRIM', $page = 359501]"/><include_actions ref="md.cm90_exp_comm_tools.Face"/>
+      </do_if></do_if>
+    </actions></cue>
+    <cue name="Stop" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions><do_if value="md.$cm90.$micro.$reveal != null"><set_value name="md.$cm90.$micro.$reveal.$active" exact="false"/><set_value name="$exp_request" exact="table[$objects = [md.$cm90.$micro.$reveal.$ship]]"/><include_actions ref="md.cm90_exp_object_remove_tools.Remove"/><set_value name="md.$cm90.$micro.$reveal" exact="null"/></do_if></actions></cue>
+  </cues>
+</mdscript>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="cm90_microscene_echo_observation_dialogue" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <cue name="Start" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <signal_cue_instantly cue="Stop"/>
+      <set_value name="$ms_request" exact="table[$place = event.param.$place, $distancekm = event.param.$dist, $xkm = event.param.$xkm, $ykm = event.param.$ykm, $zkm = event.param.$zkm]"/><include_actions ref="md.cm90_microscene_terran_and_xenon_together.Spawn"/>
+      <set_value name="md.$cm90.$micro.$dialogue" exact="table[$active = $ms_result.$ok, $formation = $ms_result, $beat = 0, $nextdelay = 12s]"/>
+      <do_if value="$ms_result.$ok"><set_value name="md.$cm90.$micro.$status" exact="'Echo observation dialogue: four human comm beats'"/><signal_cue_instantly cue="Beat" param="0"/></do_if>
+      <do_else><set_value name="md.$cm90.$micro.$active" exact="false"/><set_value name="md.$cm90.$micro.$status" exact="'Observation dialogue setup failed: ' + $ms_result.$error"/></do_else>
+    </actions></cue>
+    <cue name="Next" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><delay exact="md.$cm90.$micro.$dialogue.$nextdelay"/><actions><do_if value="md.$cm90.$micro.$dialogue != null"><do_if value="md.$cm90.$micro.$dialogue.$active"><signal_cue_instantly cue="Beat" param="event.param"/></do_if></do_if></actions></cue>
+    <cue name="Beat" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions><do_if value="md.$cm90.$micro.$dialogue != null"><do_if value="md.$cm90.$micro.$dialogue.$active and event.param == md.$cm90.$micro.$dialogue.$beat">
+      <set_value name="$pilot" exact="md.$cm90.$micro.$dialogue.$formation.$echo2.pilot"/><set_value name="$caption" exact="'ECHO TWO // TERRAN'"/><do_if value="event.param == 1 or event.param == 3"><set_value name="$pilot" exact="md.$cm90.$micro.$dialogue.$formation.$echo1.pilot"/><set_value name="$caption" exact="'LT. IONA KADE // ECHO ONE'"/></do_if>
+      <set_value name="$exp_request" exact="table[$pilot = $pilot, $line = event.param + 1, $caption = $caption, $page = 359501]"/><include_actions ref="md.cm90_exp_comm_tools.Face"/><set_value name="md.$cm90.$micro.$dialogue.$nextdelay" exact="if $exp_result.$holdtime != null then $exp_result.$holdtime else 12s"/>
+      <do_if value="event.param == 3"><set_value name="$exp_request" exact="table[$text = 'The survey carrier changes. A structured machine pulse answers.']"/><include_actions ref="md.cm90_exp_signal_tools.Pulse"/></do_if>
+      <do_if value="event.param lt 3"><set_value name="md.$cm90.$micro.$dialogue.$beat" operation="add"/><signal_cue_instantly cue="Next" param="md.$cm90.$micro.$dialogue.$beat"/></do_if>
+    </do_if></do_if></actions></cue>
+    <cue name="Stop" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions><do_if value="md.$cm90.$micro.$dialogue != null">
+      <set_value name="md.$cm90.$micro.$dialogue.$active" exact="false"/><set_value name="$exp_request" exact="table[$ships = md.$cm90.$micro.$dialogue.$formation.$ships]"/><include_actions ref="md.cm90_exp_ceasefire_disarm_tools.Disarm"/><set_value name="$ms_request" exact="table[$formation = md.$cm90.$micro.$dialogue.$formation]"/><include_actions ref="md.cm90_microscene_terran_and_xenon_together.RestoreCeasefire"/><set_value name="$exp_request" exact="table[$objects = md.$cm90.$micro.$dialogue.$formation.$ships]"/><include_actions ref="md.cm90_exp_object_remove_tools.Remove"/><set_value name="md.$cm90.$micro.$dialogue" exact="null"/>
+    </do_if></actions></cue>
+  </cues>
+</mdscript>

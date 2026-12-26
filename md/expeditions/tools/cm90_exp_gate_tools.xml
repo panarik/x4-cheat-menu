@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions gate lookup tool v1.
+  include_actions ref="md.cm90_exp_gate_tools.Find"
+  Input: $exp_request = table[$sector, $destinationsector]
+         If destinationsector is supplied, use the engine's native destination selector.
+  Output: $exp_result = table[$tool, $version, $ok, $error, $gate]
+-->
+<mdscript name="cm90_exp_gate_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Find">
+      <actions>
+        <set_value name="$ga_req" exact="$exp_request"/>
+        <set_value name="$ga_error" exact="''"/>
+        <set_value name="$ga_gate" exact="null"/>
+        <do_if value="not $ga_req.$sector? or not $ga_req.$sector.exists"><set_value name="$ga_error" exact="'gate_sector_unavailable'"/></do_if>
+        <do_else>
+          <do_if value="not $ga_req.$destinationsector?">
+            <find_gate name="$ga_gate" multiple="false" space="$ga_req.$sector"/>
+          </do_if>
+          <do_else>
+            <find_gate name="$ga_gate" multiple="false" space="$ga_req.$sector" destination="$ga_req.$destinationsector"/>
+          </do_else>
+          <do_if value="not $ga_gate? or not $ga_gate.exists"><set_value name="$ga_error" exact="'gate_not_found'"/></do_if>
+        </do_else>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool gate.find ok=' + ($ga_error == '') + ' error=' + $ga_error + ' gate=' + $ga_gate"/>
+        <set_value name="$exp_result" exact="table[$tool = 'gate.find', $version = 1, $ok = $ga_error == '', $error = $ga_error, $gate = $ga_gate]"/>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

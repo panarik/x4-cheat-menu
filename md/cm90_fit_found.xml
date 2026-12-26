@@ -13,6 +13,7 @@
 			</conditions>
 			<actions>
 				<set_value name="md.$cm90.$foundwares" exact="[]"/>
+				<set_value name="md.$cm90.$foundammo" exact="[]"/>
 				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit found_clear'"/>
 			</actions>
 		</cue>
@@ -39,6 +40,28 @@
 			</actions>
 		</cue>
 
+		<cue name="On_Found_Ammo" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Fit'" control="'found_ammo'"/>
+			</conditions>
+			<actions>
+				<set_value name="$id" exact="event.param3"/>
+				<do_if value="not $id">
+					<set_value name="$id" exact="event.param"/>
+				</do_if>
+				<do_if value="$id">
+					<set_value name="$ware" exact="ware.{$id}"/>
+					<do_if value="$ware?">
+						<append_to_list name="md.$cm90.$foundammo" exact="$ware"/>
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'LOW Fit found_ammo id=' + $id + ' ware=' + @$ware.id + ' n=' + md.$cm90.$foundammo.count"/>
+					</do_if>
+					<do_else>
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit found_ammo miss id=' + $id"/>
+					</do_else>
+				</do_if>
+			</actions>
+		</cue>
+
 		<cue name="On_Fit_Found_Ready" instantiate="true" namespace="this">
 			<conditions>
 				<event_ui_triggered screen="'CM90Fit'" control="'found_apply'"/>
@@ -48,7 +71,7 @@
 				<do_if value="not $n">
 					<set_value name="$n" exact="event.param"/>
 				</do_if>
-				<do_if value="@md.$cm90.$fitmode == 'preset'">
+				<do_if value="@md.$cm90.$shipui.$fitmode == 'preset'">
 					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit found cue ignored mode=preset'"/>
 				</do_if>
 				<do_else>
@@ -61,11 +84,12 @@
 						<remove_from_list name="md.$cm90.$foundqueue" exact="$row"/>
 						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit queue ship=' + $ship + ' left=' + @md.$cm90.$foundqueue.count + ' queue=found'"/>
 					</do_if>
-					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit found_apply n=' + $n + ' wares=' + @md.$cm90.$foundwares.count + ' ship=' + $ship + ' mode=' + @md.$cm90.$fitmode"/>
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit found_apply n=' + $n + ' wares=' + @md.$cm90.$foundwares.count + ' ship=' + $ship + ' mode=' + @md.$cm90.$shipui.$fitmode"/>
 					<do_if value="not @$ship.exists">
 						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit queue miss queue=found reason=empty'"/>
 					</do_if>
 					<do_else>
+						<set_value name="$applied" exact="false"/>
 						<do_if value="not $macro">
 							<set_value name="$macro" exact="@$ship.macro"/>
 						</do_if>
@@ -74,6 +98,7 @@
 							<generate_loadout result="$los" macro="$macro" faction="faction.player" wares="md.$cm90.$foundwares" level="1.0" variation="0"/>
 							<do_if value="$los.count">
 								<apply_loadout object="$ship" loadout="$los.{1}"/>
+								<set_value name="$applied" exact="true"/>
 								<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit generate_loadout applied n=' + $los.count + ' wares=' + md.$cm90.$foundwares.count + ' mode=found-modules ship=' + $ship"/>
 							</do_if>
 							<do_else>
@@ -83,6 +108,23 @@
 						<do_else>
 							<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit apply skip: no loadout mode=found-modules'"/>
 						</do_else>
+						<do_if value="$applied and @md.$cm90.$foundammo.count gt 0">
+							<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit ammo cargo start ship=' + $ship + ' kinds=' + @md.$cm90.$foundammo.count"/>
+							<do_for_each name="$ammoware" in="md.$cm90.$foundammo">
+								<set_value name="$have" exact="$ship.cargo.{$ammoware}.count"/>
+								<set_value name="$max" exact="$ship.cargo.{$ammoware}.max"/>
+								<set_value name="$want" exact="$max - $have"/>
+								<do_if value="$want gt 0">
+									<add_cargo object="$ship" ware="$ammoware" exact="$want" result="$added"/>
+									<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit ammo cargo ware=' + @$ammoware.id + ' have=' + $have + ' max=' + $max + ' want=' + $want + ' added=' + $added"/>
+								</do_if>
+								<do_else>
+									<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit ammo cargo full ware=' + @$ammoware.id + ' have=' + $have + ' max=' + $max"/>
+								</do_else>
+							</do_for_each>
+						</do_if>
+						<raise_lua_event name="'CheatMenu90.Mods'" param="$ship"/>
+						<signal_cue_instantly cue="md.cm90_ship_logic.On_Cargo" param="$ship"/>
 						<raise_lua_event name="'CheatMenu90.FitVerify'" param="$ship"/>
 					</do_else>
 				</do_else>

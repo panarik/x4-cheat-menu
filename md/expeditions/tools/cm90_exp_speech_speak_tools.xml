@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions speech tool: play a prerecorded page/line through a specific actor.
+  One public operation per file. Contract v1, synchronous include_actions.
+  Call: md.cm90_exp_speech_speak_tools.Speak
+  Input: $exp_request = table[$actor, $line, $page, $priority = 50,
+                             $caninterrupt = true, $backgroundcomm = false,
+                             $voiceover = false, $recipient]
+  Output: $exp_result = table[$tool, $version, $ok, $error, $actor, $page, $line, $priority]
+  Note: ok means the speak action was issued. The owner must observe
+  event_speak_finished (event.param3: 0 finished, 1 interrupted, 2 not started).
+-->
+<mdscript name="cm90_exp_speech_speak_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Speak">
+      <actions>
+        <set_value name="$sp_req" exact="$exp_request"/>
+        <set_value name="$sp_actor" exact="$sp_req.$actor"/>
+        <set_value name="$sp_line" exact="$sp_req.$line"/>
+        <set_value name="$sp_page" exact="if $sp_req.$page? then $sp_req.$page else null"/>
+        <set_value name="$sp_priority" exact="if $sp_req.$priority? then $sp_req.$priority else null"/>
+        <do_if value="not $sp_priority?"><set_value name="$sp_priority" exact="50"/></do_if>
+        <set_value name="$sp_caninterrupt" exact="if $sp_req.$caninterrupt? then $sp_req.$caninterrupt else null"/>
+        <do_if value="not $sp_caninterrupt?"><set_value name="$sp_caninterrupt" exact="true"/></do_if>
+        <set_value name="$sp_bg" exact="if $sp_req.$backgroundcomm? then $sp_req.$backgroundcomm else null"/>
+        <do_if value="not $sp_bg?"><set_value name="$sp_bg" exact="false"/></do_if>
+        <set_value name="$sp_voiceover" exact="if $sp_req.$voiceover? then $sp_req.$voiceover else null"/>
+        <do_if value="not $sp_voiceover?"><set_value name="$sp_voiceover" exact="false"/></do_if>
+        <set_value name="$sp_recipient" exact="if $sp_req.$recipient? then $sp_req.$recipient else null"/>
+        <set_value name="$sp_error" exact="''"/>
+        <do_if value="not $sp_actor?"><set_value name="$sp_error" exact="'speaker_actor_missing'"/></do_if>
+        <do_elseif value="not $sp_line?"><set_value name="$sp_error" exact="'speech_line_missing'"/></do_elseif>
+        <do_elseif value="$sp_priority lt 0 or $sp_priority gt 99"><set_value name="$sp_error" exact="'speech_priority_out_of_range'"/></do_elseif>
+        <do_else>
+          <do_if value="$sp_page? and $sp_recipient?"><speak actor="$sp_actor" page="$sp_page" line="$sp_line" recipient="$sp_recipient" priority="$sp_priority" caninterrupt="$sp_caninterrupt" backgroundcomm="$sp_bg" voiceover="$sp_voiceover"/></do_if>
+          <do_elseif value="$sp_page? and not $sp_recipient?"><speak actor="$sp_actor" page="$sp_page" line="$sp_line" priority="$sp_priority" caninterrupt="$sp_caninterrupt" backgroundcomm="$sp_bg" voiceover="$sp_voiceover"/></do_elseif>
+          <do_elseif value="not $sp_page? and $sp_recipient?"><speak actor="$sp_actor" line="$sp_line" recipient="$sp_recipient" priority="$sp_priority" caninterrupt="$sp_caninterrupt" backgroundcomm="$sp_bg" voiceover="$sp_voiceover"/></do_elseif>
+          <do_elseif value="not $sp_page? and not $sp_recipient?"><speak actor="$sp_actor" line="$sp_line" priority="$sp_priority" caninterrupt="$sp_caninterrupt" backgroundcomm="$sp_bg" voiceover="$sp_voiceover"/></do_elseif>
+        </do_else>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool speech.speak ok=' + ($sp_error == '') + ' error=' + $sp_error + ' actor=' + $sp_actor + ' page=' + (if $sp_page? then $sp_page else 'default') + ' line=' + $sp_line + ' priority=' + $sp_priority + ' bg=' + $sp_bg + ' voiceover=' + $sp_voiceover + ' recipient=' + $sp_recipient + ' inconv=' + player.isinconversation + ' age=' + player.age"/>
+        <set_value name="$exp_result" exact="table[$tool = 'speech.speak', $version = 1, $ok = $sp_error == '', $error = $sp_error, $actor = $sp_actor, $page = $sp_page, $line = $sp_line, $priority = $sp_priority]"/>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

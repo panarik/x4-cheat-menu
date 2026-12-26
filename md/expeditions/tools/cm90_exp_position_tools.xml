@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions position tool v2.
+  include_actions ref="md.cm90_exp_position_tools.Create"
+  Input: $exp_request = table[$space,
+                              $object (optional object-relative position),
+                              $x, $y, $z (required together when no object is supplied)]
+         With an object and no coordinates, preserves the native object position.
+         With coordinates, creates an absolute sector/space position when object is absent.
+  Output: $exp_result = table[$tool, $version, $ok, $error, $position]
+-->
+<mdscript name="cm90_exp_position_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Create">
+      <actions>
+        <set_value name="$po_req" exact="$exp_request"/>
+        <set_value name="$po_error" exact="''"/>
+        <set_value name="$po_position" exact="null"/>
+        <set_value name="$po_absolute" exact="not $po_req.$object? and $po_req.$x? and $po_req.$y? and $po_req.$z?"/>
+        <do_if value="not $po_req.$space? and $po_req.$object? and $po_req.$object.exists"><set_value name="$po_req.$space" exact="$po_req.$object.sector"/></do_if>
+        <do_if value="$po_req.$object? and not $po_req.$object.exists"><set_value name="$po_error" exact="'position_object_unavailable'"/></do_if>
+        <do_elseif value="not $po_req.$object? and not $po_absolute"><set_value name="$po_error" exact="'position_coordinates_incomplete'"/></do_elseif>
+        <do_elseif value="not $po_req.$space? or not $po_req.$space.exists"><set_value name="$po_error" exact="'position_space_unavailable'"/></do_elseif>
+        <do_else>
+          <do_if value="$po_absolute">
+            <create_position name="$po_position" x="$po_req.$x" y="$po_req.$y" z="$po_req.$z" space="$po_req.$space"/>
+          </do_if>
+          <do_else>
+            <create_position name="$po_position" object="$po_req.$object" space="$po_req.$space"/>
+          </do_else>
+          <do_if value="not $po_position?"><set_value name="$po_error" exact="'position_create_failed'"/></do_if>
+        </do_else>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool position.create ok=' + ($po_error == '') + ' error=' + $po_error + ' absolute=' + $po_absolute + ' space=' + $po_req.$space + ' position=' + $po_position"/>
+        <set_value name="$exp_result" exact="table[$tool = 'position.create', $version = 2, $ok = $po_error == '', $error = $po_error, $position = $po_position]"/>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

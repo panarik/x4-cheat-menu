@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions tool: create a ship at an EXACT position value (no safepos scatter) with optional look-at spawn facing.
+  Uses <position value=.../> instead of safepos so tight formation slots are preserved at spawn.
+  Contract v1, synchronous include_actions ref="md.cm90_exp_ship_exact_tools.Create".
+  Input $exp_request = table[$macro, $factionid, $sector, $position, $lookat = null, $rotation = null, $hold = true]
+  Output $exp_result = table[$tool, $version, $ok, $error, $ship, $faction]
+-->
+<mdscript name="cm90_exp_ship_exact_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Create">
+      <actions>
+        <set_value name="$ce_req" exact="$exp_request"/>
+        <set_value name="$ce_ship" exact="null"/><set_value name="$ce_error" exact="''"/><set_value name="$ce_order" exact="null"/>
+        <set_value name="$ce_sector" exact="player.sector"/>
+        <do_if value="$ce_req.$sector?"><do_if value="$ce_req.$sector != null"><set_value name="$ce_sector" exact="$ce_req.$sector"/></do_if></do_if>
+        <set_value name="$ce_hold" exact="true"/>
+        <do_if value="$ce_req.$hold?"><do_if value="$ce_req.$hold != null"><set_value name="$ce_hold" exact="$ce_req.$hold"/></do_if></do_if>
+        <set_value name="$ce_rot" exact="player.ship.rotation"/>
+        <set_value name="$ce_hasrot" exact="false"/>
+        <do_if value="$ce_req.$rotation?"><do_if value="$ce_req.$rotation != null"><set_value name="$ce_rot" exact="$ce_req.$rotation"/><set_value name="$ce_hasrot" exact="true"/></do_if></do_if>
+        <set_value name="$ce_lookat" exact="null"/>
+        <do_if value="$ce_req.$lookat?"><do_if value="$ce_req.$lookat != null"><set_value name="$ce_lookat" exact="$ce_req.$lookat"/></do_if></do_if>
+        <do_if value="$ce_req.$macro == null"><set_value name="$ce_error" exact="'ship_macro_missing'"/></do_if>
+        <do_elseif value="$ce_req.$position == null"><set_value name="$ce_error" exact="'position_required'"/></do_elseif>
+        <do_if value="$ce_error == '' and not $ce_hasrot and $ce_lookat != null">
+          <do_if value="$ce_lookat.exists">
+            <create_orientation name="$ce_rot" orientation="look_at" refobject="$ce_lookat" space="$ce_sector">
+              <position x="$ce_req.$position.x" y="$ce_req.$position.y" z="$ce_req.$position.z" space="$ce_sector"/>
+            </create_orientation>
+          </do_if>
+        </do_if>
+        <set_value name="$ce_fb" exact="null"/>
+        <set_value name="$exp_request" exact="table[$id = $ce_req.$factionid, $fallback = $ce_fb]"/>
+        <include_actions ref="md.cm90_exp_faction_tools.Resolve"/>
+        <set_value name="$ce_faction" exact="$exp_result.$faction"/>
+        <do_if value="$ce_error == '' and not $exp_result.$ok"><set_value name="$ce_error" exact="$exp_result.$error"/></do_if>
+        <do_if value="$ce_error == ''">
+          <do_if value="$ce_faction.id == 'xenon'">
+            <create_ship name="$ce_ship" macro="$ce_req.$macro" sector="$ce_sector">
+              <owner exact="$ce_faction" overridenpc="true"/>
+              <pilot><select race="race.xenon" tags="tag.pilot"/></pilot>
+              <people><fillpercent exact="100"/><person role="service" weight="100"><select race="[race.argon, race.paranid, race.teladi]" tags="tag.service"/></person></people>
+              <position value="$ce_req.$position"/>
+              <rotation value="$ce_rot"/>
+            </create_ship>
+          </do_if>
+          <do_elseif value="$ce_faction.id == 'khaak'">
+            <create_ship name="$ce_ship" macro="$ce_req.$macro" sector="$ce_sector">
+              <owner exact="$ce_faction" overridenpc="true"/>
+              <pilot><select faction="faction.khaak" tags="tag.aipilot"/></pilot>
+              <position value="$ce_req.$position"/>
+              <rotation value="$ce_rot"/>
+            </create_ship>
+          </do_elseif>
+          <do_else>
+            <create_ship name="$ce_ship" macro="$ce_req.$macro" sector="$ce_sector">
+              <owner exact="$ce_faction" overridenpc="true"/>
+              <pilot><select faction="$ce_faction" tags="tag.pilot"/></pilot>
+              <people><fillpercent exact="100"/><person role="service" weight="100"><select race="[race.argon, race.paranid, race.teladi]" tags="tag.service"/></person></people>
+              <position value="$ce_req.$position"/>
+              <rotation value="$ce_rot"/>
+            </create_ship>
+          </do_else>
+        </do_if>
+        <do_if value="$ce_ship != null">
+          <do_if value="not $ce_ship.exists"><set_value name="$ce_error" exact="'ship_create_failed'"/></do_if>
+          <do_elseif value="$ce_hold">
+            <cancel_all_orders object="$ce_ship"/>
+            <create_order name="$ce_order" object="$ce_ship" id="'Wait'" default="true"/>
+          </do_elseif>
+        </do_if>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool ship.create_exact ok=' + ($ce_error == '') + ' error=' + $ce_error + ' ship=' + $ce_ship + ' faction=' + $ce_faction + ' targetpos=' + $ce_req.$position + ' actualpos=' + (if $ce_ship != null then $ce_ship.position else null) + ' lookat=' + $ce_lookat + ' hold=' + $ce_hold + ' age=' + player.age"/>
+        <set_value name="$exp_result" exact="table[$tool = 'ship.create_exact', $version = 1, $ok = $ce_error == '', $error = $ce_error, $ship = $ce_ship, $faction = $ce_faction]"/>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

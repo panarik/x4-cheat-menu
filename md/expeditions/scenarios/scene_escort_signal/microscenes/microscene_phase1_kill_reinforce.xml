@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="cm90_microscene_phase1_kill_reinforce" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <!-- Standalone trigger test (id = phase1_kill_reinforce): spawns 3 phase-1 Xenons (1 M + 2 S) attacking player.
+       When all 3 are destroyed, phase-6 reinforcement wave (1x H L + 3x B M via Spawn_Wave) spawns and attacks player. -->
+  <cues>
+    <library name="Spawn_Phase1_One"><actions>
+      <!-- Input: $p1_macro, $p1_name, $p1_dist, $p1_x, $p1_y -->
+      <set_value name="$exp_request" exact="table[$macro = $p1_macro, $factionid = 'xenon', $place = 'ahead', $distancekm = $p1_dist, $xkm = $p1_x, $ykm = $p1_y, $zkm = 0]"/>
+      <include_actions ref="md.cm90_exp_ship_tools.Create"/>
+      <set_value name="$p1_ship" exact="$exp_result.$ship"/>
+      <do_if value="$exp_result.$ok">
+        <set_value name="$exp_request" exact="table[$object = $p1_ship, $name = $p1_name]"/><include_actions ref="md.cm90_exp_name_tools.Set"/>
+        <set_value name="$exp_request" exact="table[$ship = $p1_ship, $faction = faction.xenon, $target = player.ship, $level = 0.7]"/><include_actions ref="md.cm90_exp_hostile_tools.PrepareHostile"/>
+      </do_if>
+      <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO phase1_kill_reinforce phase1 spawn name=' + $p1_name + ' ship=' + $p1_ship + ' ok=' + $exp_result.$ok + ' age=' + player.age"/>
+    </actions></library>
+
+    <cue name="Start" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <signal_cue_instantly cue="Stop"/>
+      <set_value name="md.$cm90.$micro.$w1killseq" exact="md.$cm90.$micro.$w1killseq + 1"/>
+      <set_value name="$k_run" exact="md.$cm90.$micro.$w1killseq"/>
+      <set_value name="$k_dist" exact="15"/><do_if value="event.param.$dist?"><do_if value="event.param.$dist != null"><do_if value="event.param.$dist gt 0"><set_value name="$k_dist" exact="event.param.$dist"/></do_if></do_if></do_if>
+      <set_value name="$p1_dist" exact="$k_dist"/>
+      <set_value name="$p1_macro" exact="macro.ship_xen_m_corvette_01_a_macro"/><set_value name="$p1_name" exact="'Phase1 Xenon M'"/><set_value name="$p1_x" exact="0"/><set_value name="$p1_y" exact="0.3"/>
+      <include_actions ref="md.cm90_microscene_phase1_kill_reinforce.Spawn_Phase1_One"/><set_value name="$p1_a" exact="$p1_ship"/>
+      <set_value name="$p1_macro" exact="macro.ship_xen_s_fighter_01_a_macro"/><set_value name="$p1_name" exact="'Phase1 Xenon S1'"/><set_value name="$p1_x" exact="-1.2"/><set_value name="$p1_y" exact="-0.2"/>
+      <include_actions ref="md.cm90_microscene_phase1_kill_reinforce.Spawn_Phase1_One"/><set_value name="$p1_b" exact="$p1_ship"/>
+      <set_value name="$p1_macro" exact="macro.ship_xen_s_fighter_01_a_macro"/><set_value name="$p1_name" exact="'Phase1 Xenon S2'"/><set_value name="$p1_x" exact="1.2"/><set_value name="$p1_y" exact="-0.2"/>
+      <include_actions ref="md.cm90_microscene_phase1_kill_reinforce.Spawn_Phase1_One"/><set_value name="$p1_c" exact="$p1_ship"/>
+      <set_value name="$k_list" exact="[]"/>
+      <do_if value="$p1_a != null"><do_if value="$p1_a.exists"><append_to_list name="$k_list" exact="$p1_a"/></do_if></do_if>
+      <do_if value="$p1_b != null"><do_if value="$p1_b.exists"><append_to_list name="$k_list" exact="$p1_b"/></do_if></do_if>
+      <do_if value="$p1_c != null"><do_if value="$p1_c.exists"><append_to_list name="$k_list" exact="$p1_c"/></do_if></do_if>
+      <set_value name="md.$cm90.$micro.$w1kill" exact="table[$active = $k_list.count == 3, $polling = true, $runid = $k_run, $phase1 = $k_list, $reinforce = [], $allships = $k_list, $triggered = false, $startage = player.age]"/>
+      <do_if value="$k_list.count != 3">
+        <set_value name="md.$cm90.$micro.$active" exact="false"/>
+        <set_value name="md.$cm90.$micro.$status" exact="'phase1_kill_reinforce setup failed: spawned ' + $k_list.count + '/3 phase-1 Xenons'"/>
+      </do_if>
+      <do_else>
+        <set_value name="md.$cm90.$micro.$status" exact="'Phase-6 trigger test: kill all 3 phase-1 Xenons attacking you -> 1x L + 3x M reinforcement wave arrives'"/>
+        <signal_cue_instantly cue="Schedule_Kill_Poll" param="$k_run"/>
+      </do_else>
+      <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO phase1_kill_reinforce Start run=' + $k_run + ' phase1count=' + $k_list.count + ' dist=' + $k_dist + ' age=' + player.age"/>
+    </actions></cue>
+
+    <cue name="Schedule_Kill_Poll" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><delay exact="2s"/><actions>
+      <do_if value="md.$cm90.$micro.$w1kill != null">
+        <do_if value="md.$cm90.$micro.$w1kill.$active and md.$cm90.$micro.$w1kill.$polling and md.$cm90.$micro.$w1kill.$runid == event.param">
+          <signal_cue_instantly cue="Kill_Poll" param="event.param"/>
+        </do_if>
+      </do_if>
+    </actions></cue>
+
+    <cue name="Kill_Poll" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <do_if value="md.$cm90.$micro.$w1kill != null">
+        <do_if value="md.$cm90.$micro.$w1kill.$active and md.$cm90.$micro.$w1kill.$polling and md.$cm90.$micro.$w1kill.$runid == event.param">
+          <set_value name="$st" exact="md.$cm90.$micro.$w1kill"/>
+          <set_value name="$k_alive" exact="0"/>
+          <do_for_each name="$kx" in="$st.$phase1">
+            <do_if value="$kx != null"><do_if value="$kx.exists"><set_value name="$k_alive" exact="$k_alive + 1"/></do_if></do_if>
+          </do_for_each>
+          <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO phase1_kill_reinforce Kill_Poll run=' + event.param + ' alive=' + $k_alive + '/' + $st.$phase1.count + ' elapsed=' + (player.age - $st.$startage) + ' age=' + player.age"/>
+          <do_if value="$k_alive == 0 and not $st.$triggered">
+            <set_value name="md.$cm90.$micro.$w1kill.$triggered" exact="true"/>
+            <set_value name="md.$cm90.$micro.$w1kill.$polling" exact="false"/>
+            <set_value name="$ms_request" exact="table[$place = 'ahead', $distancekm = 25]"/><include_actions ref="md.cm90_microscene_xenon_intercept.Spawn_Wave"/>
+            <set_value name="$k_reinf" exact="$ms_result.$xenon"/>
+            <set_value name="$k_all" exact="$st.$allships"/>
+            <do_for_each name="$rx" in="$k_reinf">
+              <do_if value="$rx != null"><do_if value="$rx.exists">
+                <set_value name="$exp_request" exact="table[$ship = $rx, $faction = faction.xenon, $target = player.ship, $level = 0.8]"/><include_actions ref="md.cm90_exp_hostile_tools.PrepareHostile"/>
+                <append_to_list name="$k_all" exact="$rx"/>
+              </do_if></do_if>
+            </do_for_each>
+            <set_value name="md.$cm90.$micro.$w1kill.$reinforce" exact="$k_reinf"/>
+            <set_value name="md.$cm90.$micro.$w1kill.$allships" exact="$k_all"/>
+            <set_value name="md.$cm90.$micro.$status" exact="'PHASE 6 TRIGGERED: all 3 phase-1 Xenons destroyed -> reinforcement 1x L + 3x M spawned and attacking player'"/>
+            <show_notification text="'Phase 6 started: Xenon reinforcement wave inbound (1 L + 3 M).'" timeout="10s" priority="9"/>
+            <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO phase1_kill_reinforce TRIGGER phase-1 wiped -> reinforcement spawned count=' + $k_reinf.count + ' age=' + player.age"/>
+          </do_if>
+          <do_else><signal_cue_instantly cue="Schedule_Kill_Poll" param="event.param"/></do_else>
+        </do_if>
+      </do_if>
+    </actions></cue>
+
+    <cue name="Stop" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <do_if value="md.$cm90.$micro.$w1kill != null">
+        <set_value name="$st" exact="md.$cm90.$micro.$w1kill"/>
+        <set_value name="md.$cm90.$micro.$w1kill" exact="null"/>
+        <set_value name="$st.$active" exact="false"/><set_value name="$st.$polling" exact="false"/>
+        <set_value name="$exp_request" exact="table[$objects = $st.$allships]"/><include_actions ref="md.cm90_exp_object_remove_tools.Remove"/>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO phase1_kill_reinforce Stop removed=' + $exp_result.$count + ' age=' + player.age"/>
+      </do_if>
+    </actions></cue>
+  </cues>
+</mdscript>

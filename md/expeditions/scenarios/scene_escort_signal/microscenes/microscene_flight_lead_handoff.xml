@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="cm90_microscene_flight_lead_handoff" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <!-- Flight-lead approach test: mission objective 'Fly within 20 km of Pilgrim' in Mission Manager -> player flies <20km -> Mara line 15. -->
+  <cues>
+    <!-- Long-lived cue owning the Mission Manager mission so it survives Start cue end and is removable by cue ref. -->
+    <cue name="Mission_Host" namespace="this" checkinterval="5s">
+      <conditions><check_value value="false"/></conditions>
+      <actions><set_value name="$fl_mh" exact="player.age"/></actions>
+    </cue>
+
+    <cue name="Start" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <signal_cue_instantly cue="Stop"/>
+      <set_value name="$fl_run" exact="1"/><do_if value="md.$cm90.$micro.$flightseq != null"><set_value name="$fl_run" exact="md.$cm90.$micro.$flightseq + 1"/></do_if><set_value name="md.$cm90.$micro.$flightseq" exact="$fl_run"/>
+      <!-- Fixed 30 km ahead so player starts outside the 20 km ring and must fly in. -->
+      <set_value name="$ms_request" exact="table[$place = 'ahead', $distancekm = 30, $xkm = 0, $ykm = 0, $zkm = 0]"/>
+      <include_actions ref="md.cm90_microscene_pilgrim_reveal.Spawn"/>
+      <set_value name="md.$cm90.$micro.$flight20" exact="table[$active = $ms_result.$ok, $ship = $ms_result.$ship, $runid = $fl_run, $done = false]"/>
+      <do_if value="$ms_result.$ok">
+        <!-- Create explicit mission in Mission Manager: 'Fly within 20 km of Pilgrim' with navigation marker on Pilgrim. -->
+        <set_value name="$exp_request" exact="table[$missioncue = md.cm90_microscene_flight_lead_handoff.Mission_Host, $name = 'Pilgrim IFF Link', $description = 'Close to 20 km of Pilgrim so Captain Venn can calibrate her friend-or-foe system.', $type = missiontype.plot, $faction = faction.argon, $abortable = true, $briefing = table[$step = 1, $action = objective.custom, $customaction = 'Fly within 20 km of Pilgrim', $object = $ms_result.$ship, $radius = 20km, $text = 'Fly within 20 km of Pilgrim']]"/>
+        <include_actions ref="md.cm90_exp_mission_create_tools.Create"/>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO flight_lead_20km mission.create ok=' + $exp_result.$ok + ' error=' + $exp_result.$error + ' age=' + player.age"/>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO flight_lead_20km Start run=' + $fl_run + ' ship=' + $ms_result.$ship + ' startdistm=' + $ms_result.$ship.distanceto.{player.entity} + ' age=' + player.age"/>
+        <set_value name="md.$cm90.$micro.$status" exact="'Fly within 20 km of Pilgrim (objective in Mission Manager)'"/>
+        <show_notification text="'Objective: Fly within 20 km of Pilgrim (check Mission Manager).'" timeout="8s" priority="8"/>
+        <signal_cue_instantly cue="Schedule_Watch" param="$fl_run"/>
+      </do_if>
+      <do_else><set_value name="md.$cm90.$micro.$active" exact="false"/><set_value name="md.$cm90.$micro.$status" exact="'Flight-lead 20 km setup failed: ' + $ms_result.$error"/></do_else>
+    </actions></cue>
+
+    <cue name="Schedule_Watch" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><delay exact="2s"/><actions>
+      <do_if value="md.$cm90.$micro.$flight20 != null"><do_if value="md.$cm90.$micro.$flight20.$active and md.$cm90.$micro.$flight20.$runid == event.param"><signal_cue_instantly cue="Watch" param="event.param"/></do_if></do_if>
+    </actions></cue>
+
+    <cue name="Watch" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <do_if value="md.$cm90.$micro.$flight20 != null"><do_if value="md.$cm90.$micro.$flight20.$active and not md.$cm90.$micro.$flight20.$done and md.$cm90.$micro.$flight20.$runid == event.param">
+        <do_if value="not md.$cm90.$micro.$flight20.$ship.exists">
+          <set_value name="md.$cm90.$micro.$flight20.$active" exact="false"/><set_value name="md.$cm90.$micro.$status" exact="'Pilgrim was lost during flight-lead test'"/>
+        </do_if>
+        <do_else>
+          <set_value name="$exp_request" exact="table[$target = md.$cm90.$micro.$flight20.$ship, $approachobject = player.entity, $distance = 20km]"/><include_actions ref="md.cm90_exp_arrival_tools.Check"/>
+          <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO flight_lead_20km Watch run=' + event.param + ' distm=' + md.$cm90.$micro.$flight20.$ship.distanceto.{player.entity} + ' arrived=' + $exp_result.$arrived + ' age=' + player.age"/>
+          <do_if value="$exp_result.$ok and $exp_result.$arrived">
+            <set_value name="md.$cm90.$micro.$flight20.$done" exact="true"/><set_value name="md.$cm90.$micro.$flight20.$active" exact="false"/>
+            <set_value name="$exp_request" exact="table[$pilot = md.$cm90.$micro.$flight20.$ship.pilot, $line = 15, $caption = 'CAPTAIN MARA VENN // PILGRIM', $page = 359501]"/><include_actions ref="md.cm90_exp_comm_tools.Face"/>
+            <set_value name="md.$cm90.$micro.$status" exact="'Approach complete: Mara speaking (line 15); mission entry can be cleared via STOP'"/>
+            <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO flight_lead_20km HANDOFF OK run=' + event.param + ' line=15 age=' + player.age"/>
+          </do_if>
+          <do_else>
+            <set_value name="md.$cm90.$micro.$status" exact="'Fly within 20 km of Pilgrim - approach in progress'"/>
+            <signal_cue_instantly cue="Schedule_Watch" param="event.param"/>
+          </do_else>
+        </do_else>
+      </do_if></do_if>
+    </actions></cue>
+
+    <cue name="Stop" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <do_if value="md.$cm90.$micro.$flight20 != null">
+        <set_value name="$fl_st" exact="md.$cm90.$micro.$flight20"/>
+        <set_value name="md.$cm90.$micro.$flight20" exact="null"/>
+        <set_value name="$fl_st.$active" exact="false"/>
+        <set_value name="$exp_request" exact="table[$missioncue = md.cm90_microscene_flight_lead_handoff.Mission_Host, $type = 'aborted', $reason = 'Approach microscene stopped']"/><include_actions ref="md.cm90_exp_mission_complete_tools.Complete"/>
+        <set_value name="$exp_request" exact="table[$objects = [$fl_st.$ship]]"/><include_actions ref="md.cm90_exp_object_remove_tools.Remove"/>
+      </do_if>
+    </actions></cue>
+  </cues>
+</mdscript>

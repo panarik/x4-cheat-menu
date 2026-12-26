@@ -1,0 +1,798 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Ship UI model. The hub signals Draw. This file owns md.$cm90.$shipui.
+  It composes ready-to-draw row lists, handles every click, and refreshes
+  once per click via Redraw. No widgets here. The engine (catalog, spawn,
+  fit) is signalled in md.cm90_ship_logic. Reset_Fit / Reset_Selection are
+  the only places that clear a selection: race, size and Back share them,
+  so no click can forget a field.
+-->
+<mdscript name="cm90_ship_ui_model" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+	<cues>
+		<cue name="Ensure_Ui" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<do_if value="not md.$cm90?">
+					<set_value name="md.$cm90" exact="table[]"/>
+				</do_if>
+				<do_if value="not md.$cm90.$shipui?">
+					<set_value name="md.$cm90.$shipui" exact="table[]"/>
+					<set_value name="md.$cm90.$shipui.$view" exact="'races'"/>
+					<set_value name="md.$cm90.$shipui.$race" exact="''"/>
+					<set_value name="md.$cm90.$shipui.$class" exact="''"/>
+					<set_value name="md.$cm90.$shipui.$ware" exact="null"/>
+					<set_value name="md.$cm90.$shipui.$ownerid" exact="''"/>
+					<set_value name="md.$cm90.$shipui.$shipoff" exact="0"/>
+					<set_value name="md.$cm90.$shipui.$ownoff" exact="0"/>
+					<set_value name="md.$cm90.$shipui.$pagesize" exact="15"/>
+					<set_value name="md.$cm90.$shipui.$fitmode" exact="'compat'"/>
+					<set_value name="md.$cm90.$shipui.$loadoutid" exact="''"/>
+					<set_value name="md.$cm90.$shipui.$fitlabel" exact="''"/>
+					<set_value name="md.$cm90.$shipui.$presets" exact="[]"/>
+					<set_value name="md.$cm90.$shipui.$pending_id" exact="''"/>
+					<set_value name="md.$cm90.$shipui.$pending_kind" exact="''"/>
+					<set_value name="md.$cm90.$shipui.$races_rows" exact="[]"/>
+					<set_value name="md.$cm90.$shipui.$size_rows" exact="[]"/>
+					<set_value name="md.$cm90.$shipui.$name_rows" exact="[]"/>
+					<set_value name="md.$cm90.$shipui.$owner_rows" exact="[]"/>
+					<set_value name="md.$cm90.$shipui.$mod_options" exact="[]"/>
+					<set_value name="md.$cm90.$shipui.$step4" exact="{357423,9038}"/>
+					<set_value name="md.$cm90.$shipui.$crewmode" exact="'service'"/>
+					<set_value name="md.$cm90.$shipui.$step5" exact="{357423,9044}"/>
+					<set_value name="md.$cm90.$shipui.$crew_options" exact="[]"/>
+					<set_value name="md.$cm90.$shipui.$qty" exact="1"/>
+					<set_value name="md.$cm90.$shipui.$qty_label" exact="'1'"/>
+					<set_value name="md.$cm90.$shipui.$qty_options" exact="[]"/>
+					<do_all exact="20" counter="$n">
+						<append_to_list name="md.$cm90.$shipui.$qty_options" exact="table[$text = '' + $n, $value = $n]"/>
+					</do_all>
+					<set_value name="md.$cm90.$shipui.$modsel" exact="table[$chassis = '', $engine = '', $shield = '', $weapon = '']"/>
+					<set_value name="md.$cm90.$shipui.$step6c" exact="{357423,9047}"/>
+					<set_value name="md.$cm90.$shipui.$step6e" exact="{357423,9048}"/>
+					<set_value name="md.$cm90.$shipui.$step6s" exact="{357423,9049}"/>
+					<set_value name="md.$cm90.$shipui.$step6w" exact="{357423,9050}"/>
+					<set_value name="md.$cm90.$shipui.$chassis_options" exact="[]"/>
+					<set_value name="md.$cm90.$shipui.$engine_options" exact="[]"/>
+					<set_value name="md.$cm90.$shipui.$shield_options" exact="[]"/>
+					<set_value name="md.$cm90.$shipui.$weapon_options" exact="[]"/>
+				</do_if>
+				<do_if value="not md.$cm90.$shipui.$crewmode?">
+					<set_value name="md.$cm90.$shipui.$crewmode" exact="'service'"/>
+				</do_if>
+				<do_if value="not md.$cm90.$shipui.$modsel?">
+					<set_value name="md.$cm90.$shipui.$modsel" exact="table[$chassis = '', $engine = '', $shield = '', $weapon = '']"/>
+					<set_value name="md.$cm90.$shipui.$step6c" exact="{357423,9047}"/>
+					<set_value name="md.$cm90.$shipui.$step6e" exact="{357423,9048}"/>
+					<set_value name="md.$cm90.$shipui.$step6s" exact="{357423,9049}"/>
+					<set_value name="md.$cm90.$shipui.$step6w" exact="{357423,9050}"/>
+				</do_if>
+				<do_if value="not md.$cm90.$shipui.$qty?">
+					<set_value name="md.$cm90.$shipui.$qty" exact="1"/>
+					<set_value name="md.$cm90.$shipui.$qty_label" exact="'1'"/>
+				</do_if>
+				<do_if value="not md.$cm90.$shipui.$cargomode?">
+					<set_value name="md.$cm90.$shipui.$cargomode" exact="'none'"/>
+					<set_value name="md.$cm90.$shipui.$dronemode" exact="'none'"/>
+					<set_value name="md.$cm90.$shipui.$step7c" exact="{357423,9056}"/>
+					<set_value name="md.$cm90.$shipui.$step7d" exact="{357423,9058}"/>
+				</do_if>
+				<set_value name="md.$cm90.$shipui.$crew_options" exact="[]"/>
+				<append_to_list name="md.$cm90.$shipui.$crew_options" exact="table[$text = {357423,9044}, $value = 'service']"/>
+				<append_to_list name="md.$cm90.$shipui.$crew_options" exact="table[$text = {357423,9045}, $value = 'mixed']"/>
+				<set_value name="md.$cm90.$shipui.$cargo_options" exact="[]"/>
+				<append_to_list name="md.$cm90.$shipui.$cargo_options" exact="table[$text = {357423,9056}, $value = 'none']"/>
+				<append_to_list name="md.$cm90.$shipui.$cargo_options" exact="table[$text = {357423,9057}, $value = 'build']"/>
+				<append_to_list name="md.$cm90.$shipui.$cargo_options" exact="table[$text = {357423,9065}, $value = 'buildfull']"/>
+				<set_value name="md.$cm90.$shipui.$drone_options" exact="[]"/>
+				<append_to_list name="md.$cm90.$shipui.$drone_options" exact="table[$text = {357423,9058}, $value = 'none']"/>
+				<append_to_list name="md.$cm90.$shipui.$drone_options" exact="table[$text = {357423,9059}, $value = 'full']"/>
+			</actions>
+		</cue>
+
+		<cue name="Draw" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<signal_cue_instantly cue="Ensure_Ui"/>
+				<set_value name="md.$cm90.$menuopen" exact="true"/>
+				<set_value name="md.$cm90.$page" exact="'shipboard'"/>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship draw view=' + @md.$cm90.$shipui.$view + ' built=' + @md.$cm90.$built"/>
+				<do_if value="(not md.$cm90? or not md.$cm90.$built) and not @md.$cm90.$building">
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship draw: catalog missing, rebuild'"/>
+					<signal_cue_instantly cue="md.cm90_ship_logic.Build_Catalog"/>
+				</do_if>
+				<do_if value="md.$cm90.$shipui.$view == 'board'">
+					<signal_cue_instantly cue="Compose_Board"/>
+				</do_if>
+				<do_else>
+					<signal_cue_instantly cue="Compose_Races"/>
+				</do_else>
+				<raise_lua_event name="'CheatMenu90.LogWrite'" param="'1'"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Catalog" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<do_if value="@md.$cm90.$menuopen and md.Simple_Menu_API?">
+					<signal_cue_instantly cue="Redraw"/>
+				</do_if>
+			</actions>
+		</cue>
+
+		<cue name="Redraw" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Refresh_Menu"/>
+			</actions>
+		</cue>
+
+		<cue name="Compose_Races" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="md.$cm90.$shipui.$races_rows" exact="[]"/>
+				<do_for_each name="$b" in="md.$cm90.$races">
+					<append_to_list name="md.$cm90.$shipui.$races_rows" exact="table[$key = $b.$key, $label = $b.$label + ' (' + $b.$n + ')']"/>
+				</do_for_each>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship races n=' + @md.$cm90.$races.count"/>
+				<signal_cue_instantly cue="md.cm90_ship_ui.Fill_Races"/>
+			</actions>
+		</cue>
+
+		<cue name="Compose_Board" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="$pagesize" exact="md.$cm90.$shipui.$pagesize"/>
+				<set_value name="$slot" exact="0"/>
+				<do_if value="md.$cm90.$keys? and md.$cm90.$shipui.$race?">
+					<set_value name="$slot" exact="md.$cm90.$keys.indexof.{md.$cm90.$shipui.$race}"/>
+				</do_if>
+				<set_value name="$hasbucket" exact="0"/>
+				<do_if value="$slot">
+					<set_value name="$b" exact="md.$cm90.$races.{$slot}"/>
+					<set_value name="$hasbucket" exact="1"/>
+				</do_if>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship board race=' + @md.$cm90.$shipui.$race + ' class=' + @md.$cm90.$shipui.$class + ' ware=' + @md.$cm90.$shipui.$ware.id + ' owner=' + @md.$cm90.$shipui.$ownerid + ' slot=' + $slot"/>
+
+				<set_value name="md.$cm90.$shipui.$size_rows" exact="[]"/>
+				<do_if value="$hasbucket">
+					<do_if value="$b.$n_xl gt 0">
+						<append_to_list name="md.$cm90.$shipui.$size_rows" exact="table[$id = 'xl', $label = {357423,4001} + ' (' + $b.$n_xl + ')']"/>
+					</do_if>
+					<do_if value="$b.$n_l gt 0">
+						<append_to_list name="md.$cm90.$shipui.$size_rows" exact="table[$id = 'l', $label = {357423,4002} + ' (' + $b.$n_l + ')']"/>
+					</do_if>
+					<do_if value="$b.$n_m gt 0">
+						<append_to_list name="md.$cm90.$shipui.$size_rows" exact="table[$id = 'm', $label = {357423,4004} + ' (' + $b.$n_m + ')']"/>
+					</do_if>
+					<do_if value="$b.$n_s gt 0">
+						<append_to_list name="md.$cm90.$shipui.$size_rows" exact="table[$id = 's', $label = {357423,4003} + ' (' + $b.$n_s + ')']"/>
+					</do_if>
+				</do_if>
+
+				<set_value name="md.$cm90.$shipui.$name_rows" exact="[]"/>
+				<do_if value="$hasbucket and md.$cm90.$shipui.$class? and md.$cm90.$shipui.$class != ''">
+					<set_value name="$list" exact="[]"/>
+					<do_if value="md.$cm90.$shipui.$class == 'xl'">
+						<set_value name="$list" exact="$b.$xl"/>
+					</do_if>
+					<do_elseif value="md.$cm90.$shipui.$class == 'l'">
+						<set_value name="$list" exact="$b.$l"/>
+					</do_elseif>
+					<do_elseif value="md.$cm90.$shipui.$class == 'm'">
+						<set_value name="$list" exact="$b.$m"/>
+					</do_elseif>
+					<do_else>
+						<set_value name="$list" exact="$b.$s"/>
+					</do_else>
+					<do_if value="@$list.count">
+						<sort_list list="$list" sortbyvalue="loop.element.name"/>
+					</do_if>
+					<do_if value="md.$cm90.$shipui.$shipoff lt 0">
+						<set_value name="md.$cm90.$shipui.$shipoff" exact="0"/>
+					</do_if>
+					<do_if value="@$list.count and md.$cm90.$shipui.$shipoff ge $list.count">
+						<set_value name="md.$cm90.$shipui.$shipoff" exact="0"/>
+					</do_if>
+					<set_value name="$from" exact="md.$cm90.$shipui.$shipoff + 1"/>
+					<set_value name="$to" exact="md.$cm90.$shipui.$shipoff + $pagesize"/>
+					<do_if value="not @$list.count">
+						<set_value name="$from" exact="0"/>
+						<set_value name="$to" exact="0"/>
+					</do_if>
+					<do_elseif value="$to gt $list.count">
+						<set_value name="$to" exact="$list.count"/>
+					</do_elseif>
+					<do_if value="md.$cm90.$shipui.$shipoff gt 0">
+						<append_to_list name="md.$cm90.$shipui.$name_rows" exact="table[$kind = 'prev', $ware = '', $label = {357423,9020}]"/>
+					</do_if>
+					<do_if value="$to ge $from and $from gt 0">
+						<do_all exact="$to - $from + 1" counter="$j">
+							<set_value name="$ware" exact="$list.{md.$cm90.$shipui.$shipoff + $j}"/>
+							<append_to_list name="md.$cm90.$shipui.$name_rows" exact="table[$kind = 'ware', $ware = $ware, $label = @$ware.name]"/>
+						</do_all>
+					</do_if>
+					<do_if value="@$list.count and $to lt $list.count">
+						<append_to_list name="md.$cm90.$shipui.$name_rows" exact="table[$kind = 'next', $ware = '', $label = {357423,9019}]"/>
+					</do_if>
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship names n=' + @$list.count + ' from=' + $from + ' to=' + $to"/>
+				</do_if>
+
+				<set_value name="md.$cm90.$shipui.$owner_rows" exact="[]"/>
+				<do_if value="@md.$cm90.$shipui.$ware.id">
+					<set_value name="$factions" exact="[]"/>
+					<do_for_each name="$f" in="lookup.faction.list">
+						<do_if value="$f.id == 'visitor'">
+							<signal_cue_instantly cue="md.cm90_window.LogFile" param="'MID UI ship owner skip id=visitor'"/>
+						</do_if>
+						<do_elseif value="$f.isactive and $f.id != 'player'">
+							<set_value name="$nm" exact="@$f.knownname"/>
+							<do_if value="not $nm">
+								<set_value name="$nm" exact="@$f.name"/>
+							</do_if>
+							<do_if value="not $nm">
+								<set_value name="$nm" exact="$f.id"/>
+							</do_if>
+							<append_to_list name="$factions" exact="table[$id = $f.id, $label = $nm]"/>
+						</do_elseif>
+					</do_for_each>
+					<do_if value="$factions.count">
+						<sort_list list="$factions" sortbyvalue="loop.element.$label"/>
+					</do_if>
+					<do_if value="md.$cm90.$shipui.$ownoff lt 0">
+						<set_value name="md.$cm90.$shipui.$ownoff" exact="0"/>
+					</do_if>
+					<do_if value="$factions.count and md.$cm90.$shipui.$ownoff ge $factions.count">
+						<set_value name="md.$cm90.$shipui.$ownoff" exact="0"/>
+					</do_if>
+					<append_to_list name="md.$cm90.$shipui.$owner_rows" exact="table[$kind = 'id', $id = 'player', $label = {357423,9037}]"/>
+					<do_if value="md.$cm90.$shipui.$ownoff gt 0">
+						<append_to_list name="md.$cm90.$shipui.$owner_rows" exact="table[$kind = 'prev', $id = '', $label = {357423,9020}]"/>
+					</do_if>
+					<set_value name="$ofrom" exact="md.$cm90.$shipui.$ownoff + 1"/>
+					<set_value name="$oto" exact="md.$cm90.$shipui.$ownoff + $pagesize"/>
+					<do_if value="not $factions.count">
+						<set_value name="$ofrom" exact="0"/>
+						<set_value name="$oto" exact="0"/>
+					</do_if>
+					<do_elseif value="$oto gt $factions.count">
+						<set_value name="$oto" exact="$factions.count"/>
+					</do_elseif>
+					<do_if value="$oto ge $ofrom and $ofrom gt 0">
+						<do_all exact="$oto - $ofrom + 1" counter="$j">
+							<set_value name="$row" exact="$factions.{md.$cm90.$shipui.$ownoff + $j}"/>
+							<append_to_list name="md.$cm90.$shipui.$owner_rows" exact="table[$kind = 'id', $id = $row.$id, $label = $row.$label]"/>
+						</do_all>
+					</do_if>
+					<do_if value="$factions.count and $oto lt $factions.count">
+						<append_to_list name="md.$cm90.$shipui.$owner_rows" exact="table[$kind = 'next', $id = '', $label = {357423,9019}]"/>
+					</do_if>
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship owners n=' + $factions.count + ' from=' + $ofrom + ' to=' + $oto"/>
+				</do_if>
+
+				<set_value name="md.$cm90.$shipui.$mod_options" exact="[]"/>
+				<do_if value="@md.$cm90.$shipui.$ware.id">
+					<append_to_list name="md.$cm90.$shipui.$mod_options" exact="table[$text = {357423,9031}, $value = 'compat', $mode = 'compat', $loadoutid = '']"/>
+					<append_to_list name="md.$cm90.$shipui.$mod_options" exact="table[$text = {357423,9040}, $value = 'guns', $mode = 'guns', $loadoutid = '']"/>
+					<append_to_list name="md.$cm90.$shipui.$mod_options" exact="table[$text = {357423,9041}, $value = 'missiles', $mode = 'missiles', $loadoutid = '']"/>
+					<do_for_each name="$lo" in="md.$cm90.$shipui.$presets">
+						<set_value name="$plabel" exact="$lo.$name"/>
+						<do_if value="not $plabel">
+							<set_value name="$plabel" exact="$lo.$id"/>
+						</do_if>
+						<set_value name="$pprefix" exact="{357423,9033}"/>
+						<do_if value="$lo.$kind == 'player'">
+							<set_value name="$pprefix" exact="{357423,9030}"/>
+						</do_if>
+						<append_to_list name="md.$cm90.$shipui.$mod_options" exact="table[$text = $pprefix + ': ' + $plabel, $value = $lo.$id, $mode = 'preset', $loadoutid = $lo.$id]"/>
+					</do_for_each>
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship modules presets=' + @md.$cm90.$shipui.$presets.count"/>
+				</do_if>
+				<set_value name="md.$cm90.$shipui.$step4" exact="{357423,9031}"/>
+				<do_if value="md.$cm90.$shipui.$fitlabel? and md.$cm90.$shipui.$fitlabel != ''">
+					<set_value name="md.$cm90.$shipui.$step4" exact="md.$cm90.$shipui.$fitlabel"/>
+				</do_if>
+				<set_value name="md.$cm90.$shipui.$step5" exact="{357423,9044}"/>
+				<do_if value="md.$cm90.$shipui.$crewmode == 'mixed'">
+					<set_value name="md.$cm90.$shipui.$step5" exact="{357423,9045}"/>
+				</do_if>
+
+				<do_if value="not md.$cm90.$eqmods?">
+					<set_value name="md.$cm90.$eqmods" exact="[]"/>
+				</do_if>
+				<set_value name="$modlist" exact="[]"/>
+				<do_for_each name="$m" in="md.$cm90.$eqmods">
+					<do_if value="$m.$class == 'chassis'">
+						<append_to_list name="$modlist" exact="table[$text = $m.$label, $value = $m.$wareid]"/>
+					</do_if>
+				</do_for_each>
+				<do_if value="$modlist.count">
+					<sort_list list="$modlist" sortbyvalue="loop.element.$text"/>
+				</do_if>
+				<set_value name="md.$cm90.$shipui.$chassis_options" exact="[]"/>
+				<append_to_list name="md.$cm90.$shipui.$chassis_options" exact="table[$text = {357423,9051}, $value = '']"/>
+				<do_for_each name="$o" in="$modlist">
+					<append_to_list name="md.$cm90.$shipui.$chassis_options" exact="$o"/>
+				</do_for_each>
+
+				<set_value name="$modlist" exact="[]"/>
+				<do_for_each name="$m" in="md.$cm90.$eqmods">
+					<do_if value="$m.$class == 'engine'">
+						<append_to_list name="$modlist" exact="table[$text = $m.$label, $value = $m.$wareid]"/>
+					</do_if>
+				</do_for_each>
+				<do_if value="$modlist.count">
+					<sort_list list="$modlist" sortbyvalue="loop.element.$text"/>
+				</do_if>
+				<set_value name="md.$cm90.$shipui.$engine_options" exact="[]"/>
+				<append_to_list name="md.$cm90.$shipui.$engine_options" exact="table[$text = {357423,9051}, $value = '']"/>
+				<do_for_each name="$o" in="$modlist">
+					<append_to_list name="md.$cm90.$shipui.$engine_options" exact="$o"/>
+				</do_for_each>
+
+				<set_value name="$modlist" exact="[]"/>
+				<do_for_each name="$m" in="md.$cm90.$eqmods">
+					<do_if value="$m.$class == 'shield'">
+						<append_to_list name="$modlist" exact="table[$text = $m.$label, $value = $m.$wareid]"/>
+					</do_if>
+				</do_for_each>
+				<do_if value="$modlist.count">
+					<sort_list list="$modlist" sortbyvalue="loop.element.$text"/>
+				</do_if>
+				<set_value name="md.$cm90.$shipui.$shield_options" exact="[]"/>
+				<append_to_list name="md.$cm90.$shipui.$shield_options" exact="table[$text = {357423,9051}, $value = '']"/>
+				<do_for_each name="$o" in="$modlist">
+					<append_to_list name="md.$cm90.$shipui.$shield_options" exact="$o"/>
+				</do_for_each>
+
+				<set_value name="$modlist" exact="[]"/>
+				<do_for_each name="$m" in="md.$cm90.$eqmods">
+					<do_if value="$m.$class == 'weapon'">
+						<append_to_list name="$modlist" exact="table[$text = $m.$label, $value = $m.$wareid]"/>
+					</do_if>
+				</do_for_each>
+				<do_if value="$modlist.count">
+					<sort_list list="$modlist" sortbyvalue="loop.element.$text"/>
+				</do_if>
+				<set_value name="md.$cm90.$shipui.$weapon_options" exact="[]"/>
+				<append_to_list name="md.$cm90.$shipui.$weapon_options" exact="table[$text = {357423,9051}, $value = '']"/>
+				<do_for_each name="$o" in="$modlist">
+					<append_to_list name="md.$cm90.$shipui.$weapon_options" exact="$o"/>
+				</do_for_each>
+
+				<set_value name="md.$cm90.$shipui.$qty_label" exact="'' + md.$cm90.$shipui.$qty"/>
+				<signal_cue_instantly cue="md.cm90_ship_ui.Fill_Board"/>
+			</actions>
+		</cue>
+
+		<cue name="Reset_Fit" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="md.$cm90.$shipui.$presets" exact="[]"/>
+				<set_value name="md.$cm90.$shipui.$fitmode" exact="'compat'"/>
+				<set_value name="md.$cm90.$shipui.$loadoutid" exact="''"/>
+				<set_value name="md.$cm90.$shipui.$fitlabel" exact="''"/>
+				<set_value name="md.$cm90.$shipui.$pending_id" exact="''"/>
+				<set_value name="md.$cm90.$shipui.$pending_kind" exact="''"/>
+				<set_value name="md.$cm90.$shipui.$crewmode" exact="'service'"/>
+				<set_value name="md.$cm90.$shipui.$step5" exact="{357423,9044}"/>
+				<set_value name="md.$cm90.$shipui.$modsel" exact="table[$chassis = '', $engine = '', $shield = '', $weapon = '']"/>
+				<set_value name="md.$cm90.$shipui.$step6c" exact="{357423,9047}"/>
+				<set_value name="md.$cm90.$shipui.$step6e" exact="{357423,9048}"/>
+				<set_value name="md.$cm90.$shipui.$step6s" exact="{357423,9049}"/>
+				<set_value name="md.$cm90.$shipui.$step6w" exact="{357423,9050}"/>
+				<set_value name="md.$cm90.$shipui.$cargomode" exact="'none'"/>
+				<set_value name="md.$cm90.$shipui.$dronemode" exact="'none'"/>
+				<set_value name="md.$cm90.$shipui.$step7c" exact="{357423,9056}"/>
+				<set_value name="md.$cm90.$shipui.$step7d" exact="{357423,9058}"/>
+			</actions>
+		</cue>
+
+		<cue name="Reset_Selection" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<signal_cue_instantly cue="Reset_Fit"/>
+				<set_value name="md.$cm90.$shipui.$class" exact="''"/>
+				<set_value name="md.$cm90.$shipui.$ware" exact="null"/>
+				<set_value name="md.$cm90.$shipui.$shipoff" exact="0"/>
+				<set_value name="md.$cm90.$shipui.$ownoff" exact="0"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Race" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="md.$cm90.$shipui.$race" exact="event.param.$echo"/>
+				<signal_cue_instantly cue="Reset_Selection"/>
+				<set_value name="md.$cm90.$shipui.$view" exact="'board'"/>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship race key=' + md.$cm90.$shipui.$race"/>
+				<signal_cue_instantly cue="Redraw"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Back" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<signal_cue_instantly cue="Reset_Selection"/>
+				<set_value name="md.$cm90.$shipui.$view" exact="'races'"/>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship back'"/>
+				<signal_cue_instantly cue="Redraw"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Size" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<signal_cue_instantly cue="Reset_Selection"/>
+				<set_value name="md.$cm90.$shipui.$class" exact="event.param.$echo"/>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship size=' + md.$cm90.$shipui.$class"/>
+				<signal_cue_instantly cue="Redraw"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Ship_Prev" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="md.$cm90.$shipui.$shipoff" exact="md.$cm90.$shipui.$shipoff - md.$cm90.$shipui.$pagesize"/>
+				<do_if value="md.$cm90.$shipui.$shipoff lt 0">
+					<set_value name="md.$cm90.$shipui.$shipoff" exact="0"/>
+				</do_if>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship names page off=' + md.$cm90.$shipui.$shipoff"/>
+				<signal_cue_instantly cue="Redraw"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Ship_Next" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="md.$cm90.$shipui.$shipoff" exact="md.$cm90.$shipui.$shipoff + md.$cm90.$shipui.$pagesize"/>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship names page off=' + md.$cm90.$shipui.$shipoff"/>
+				<signal_cue_instantly cue="Redraw"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Ship" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="md.$cm90.$shipui.$ware" exact="event.param.$echo"/>
+				<signal_cue_instantly cue="Reset_Fit"/>
+				<set_value name="$macro" exact="@md.$cm90.$shipui.$ware.objectmacro"/>
+				<do_if value="not $macro">
+					<set_value name="$macro" exact="@md.$cm90.$shipui.$ware.component"/>
+				</do_if>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship name id=' + @md.$cm90.$shipui.$ware.id + ' name=' + @md.$cm90.$shipui.$ware.name + ' macro=' + @$macro.id"/>
+				<raise_lua_event name="'CheatMenu90.ListLoadouts'" param="@$macro.id"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Owner_Prev" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="md.$cm90.$shipui.$ownoff" exact="md.$cm90.$shipui.$ownoff - md.$cm90.$shipui.$pagesize"/>
+				<do_if value="md.$cm90.$shipui.$ownoff lt 0">
+					<set_value name="md.$cm90.$shipui.$ownoff" exact="0"/>
+				</do_if>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship owners page off=' + md.$cm90.$shipui.$ownoff"/>
+				<signal_cue_instantly cue="Redraw"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Owner_Next" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="md.$cm90.$shipui.$ownoff" exact="md.$cm90.$shipui.$ownoff + md.$cm90.$shipui.$pagesize"/>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship owners page off=' + md.$cm90.$shipui.$ownoff"/>
+				<signal_cue_instantly cue="Redraw"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Owner" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="md.$cm90.$shipui.$ownerid" exact="event.param.$echo"/>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship owner id=' + md.$cm90.$shipui.$ownerid + ' ware=' + @md.$cm90.$shipui.$ware.id"/>
+				<signal_cue_instantly cue="Redraw"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Module" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="md.$cm90.$shipui.$fitmode" exact="@event.param.$option.$mode"/>
+				<set_value name="md.$cm90.$shipui.$loadoutid" exact="@event.param.$option.$loadoutid"/>
+				<set_value name="md.$cm90.$shipui.$fitlabel" exact="@event.param.$option.$text"/>
+				<do_if value="not md.$cm90.$shipui.$fitmode or md.$cm90.$shipui.$fitmode == ''">
+					<do_if value="@event.param.$option.$value == 'compat'">
+						<set_value name="md.$cm90.$shipui.$fitmode" exact="'compat'"/>
+						<set_value name="md.$cm90.$shipui.$loadoutid" exact="''"/>
+					</do_if>
+					<do_elseif value="@event.param.$option.$value == 'guns' or @event.param.$option.$value == 'missiles'">
+						<set_value name="md.$cm90.$shipui.$fitmode" exact="event.param.$option.$value"/>
+						<set_value name="md.$cm90.$shipui.$loadoutid" exact="''"/>
+					</do_elseif>
+					<do_elseif value="@event.param.$option.$value">
+						<set_value name="md.$cm90.$shipui.$fitmode" exact="'preset'"/>
+						<set_value name="md.$cm90.$shipui.$loadoutid" exact="event.param.$option.$value"/>
+					</do_elseif>
+					<do_else>
+						<set_value name="md.$cm90.$shipui.$fitmode" exact="''"/>
+					</do_else>
+				</do_if>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship module mode=' + md.$cm90.$shipui.$fitmode + ' loadout=' + md.$cm90.$shipui.$loadoutid + ' label=' + md.$cm90.$shipui.$fitlabel"/>
+				<signal_cue_instantly cue="Redraw"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Crew" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="md.$cm90.$shipui.$crewmode" exact="@event.param.$option.$value"/>
+				<do_if value="not md.$cm90.$shipui.$crewmode or md.$cm90.$shipui.$crewmode == ''">
+					<set_value name="md.$cm90.$shipui.$crewmode" exact="'service'"/>
+				</do_if>
+				<do_if value="md.$cm90.$shipui.$crewmode != 'mixed'">
+					<set_value name="md.$cm90.$shipui.$crewmode" exact="'service'"/>
+				</do_if>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship crew mode=' + md.$cm90.$shipui.$crewmode"/>
+				<signal_cue_instantly cue="Redraw"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Chassis_Mod" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="md.$cm90.$shipui.$modsel.$chassis" exact="@event.param.$option.$value"/>
+				<do_if value="not md.$cm90.$shipui.$modsel.$chassis">
+					<set_value name="md.$cm90.$shipui.$modsel.$chassis" exact="''"/>
+				</do_if>
+				<set_value name="md.$cm90.$shipui.$step6c" exact="{357423,9047}"/>
+				<do_if value="md.$cm90.$shipui.$modsel.$chassis != '' and @event.param.$option.$text">
+					<set_value name="md.$cm90.$shipui.$step6c" exact="@event.param.$option.$text"/>
+				</do_if>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship mod class=chassis ware=' + md.$cm90.$shipui.$modsel.$chassis"/>
+				<signal_cue_instantly cue="Redraw"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Engine_Mod" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="md.$cm90.$shipui.$modsel.$engine" exact="@event.param.$option.$value"/>
+				<do_if value="not md.$cm90.$shipui.$modsel.$engine">
+					<set_value name="md.$cm90.$shipui.$modsel.$engine" exact="''"/>
+				</do_if>
+				<set_value name="md.$cm90.$shipui.$step6e" exact="{357423,9048}"/>
+				<do_if value="md.$cm90.$shipui.$modsel.$engine != '' and @event.param.$option.$text">
+					<set_value name="md.$cm90.$shipui.$step6e" exact="@event.param.$option.$text"/>
+				</do_if>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship mod class=engine ware=' + md.$cm90.$shipui.$modsel.$engine"/>
+				<signal_cue_instantly cue="Redraw"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Shield_Mod" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="md.$cm90.$shipui.$modsel.$shield" exact="@event.param.$option.$value"/>
+				<do_if value="not md.$cm90.$shipui.$modsel.$shield">
+					<set_value name="md.$cm90.$shipui.$modsel.$shield" exact="''"/>
+				</do_if>
+				<set_value name="md.$cm90.$shipui.$step6s" exact="{357423,9049}"/>
+				<do_if value="md.$cm90.$shipui.$modsel.$shield != '' and @event.param.$option.$text">
+					<set_value name="md.$cm90.$shipui.$step6s" exact="@event.param.$option.$text"/>
+				</do_if>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship mod class=shield ware=' + md.$cm90.$shipui.$modsel.$shield"/>
+				<signal_cue_instantly cue="Redraw"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Weapon_Mod" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="md.$cm90.$shipui.$modsel.$weapon" exact="@event.param.$option.$value"/>
+				<do_if value="not md.$cm90.$shipui.$modsel.$weapon">
+					<set_value name="md.$cm90.$shipui.$modsel.$weapon" exact="''"/>
+				</do_if>
+				<set_value name="md.$cm90.$shipui.$step6w" exact="{357423,9050}"/>
+				<do_if value="md.$cm90.$shipui.$modsel.$weapon != '' and @event.param.$option.$text">
+					<set_value name="md.$cm90.$shipui.$step6w" exact="@event.param.$option.$text"/>
+				</do_if>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship mod class=weapon ware=' + md.$cm90.$shipui.$modsel.$weapon"/>
+				<signal_cue_instantly cue="Redraw"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Cargo_Mode" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="md.$cm90.$shipui.$cargomode" exact="@event.param.$option.$value"/>
+				<do_if value="md.$cm90.$shipui.$cargomode != 'build' and md.$cm90.$shipui.$cargomode != 'buildfull'">
+					<set_value name="md.$cm90.$shipui.$cargomode" exact="'none'"/>
+				</do_if>
+				<set_value name="md.$cm90.$shipui.$step7c" exact="{357423,9056}"/>
+				<do_if value="(md.$cm90.$shipui.$cargomode == 'build' or md.$cm90.$shipui.$cargomode == 'buildfull') and @event.param.$option.$text">
+					<set_value name="md.$cm90.$shipui.$step7c" exact="@event.param.$option.$text"/>
+				</do_if>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship cargo mode=' + md.$cm90.$shipui.$cargomode"/>
+				<signal_cue_instantly cue="Redraw"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Drone_Mode" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="md.$cm90.$shipui.$dronemode" exact="@event.param.$option.$value"/>
+				<do_if value="md.$cm90.$shipui.$dronemode != 'full'">
+					<set_value name="md.$cm90.$shipui.$dronemode" exact="'none'"/>
+				</do_if>
+				<set_value name="md.$cm90.$shipui.$step7d" exact="{357423,9058}"/>
+				<do_if value="md.$cm90.$shipui.$dronemode == 'full' and @event.param.$option.$text">
+					<set_value name="md.$cm90.$shipui.$step7d" exact="@event.param.$option.$text"/>
+				</do_if>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship drones mode=' + md.$cm90.$shipui.$dronemode"/>
+				<signal_cue_instantly cue="Redraw"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Qty" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="$count" exact="@event.param.$option.$value"/>
+				<do_if value="not $count or $count lt 1">
+					<set_value name="$count" exact="1"/>
+				</do_if>
+				<do_if value="$count gt 20">
+					<set_value name="$count" exact="20"/>
+				</do_if>
+				<set_value name="md.$cm90.$shipui.$qty" exact="$count"/>
+				<set_value name="md.$cm90.$shipui.$qty_label" exact="'' + $count"/>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship qty set=' + md.$cm90.$shipui.$qty"/>
+				<signal_cue_instantly cue="Redraw"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Build" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<set_value name="$count" exact="md.$cm90.$shipui.$qty"/>
+				<do_if value="not $count or $count lt 1">
+					<set_value name="$count" exact="1"/>
+				</do_if>
+				<do_if value="not @md.$cm90.$shipui.$ware.id">
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship build skip no ship name count=' + $count"/>
+					<signal_cue_instantly cue="Redraw"/>
+				</do_if>
+				<do_else>
+					<do_if value="not md.$cm90.$shipui.$fitmode or md.$cm90.$shipui.$fitmode == ''">
+						<set_value name="md.$cm90.$shipui.$fitmode" exact="'compat'"/>
+					</do_if>
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship build mode=' + md.$cm90.$shipui.$fitmode + ' loadout=' + md.$cm90.$shipui.$loadoutid + ' count=' + $count"/>
+					<signal_cue_instantly cue="md.cm90_ship_logic.On_Fit" param="table[
+							$echo = table[$mode = md.$cm90.$shipui.$fitmode, $loadoutid = md.$cm90.$shipui.$loadoutid, $mods = md.$cm90.$shipui.$modsel],
+							$option = table[$value = $count]
+						]"/>
+				</do_else>
+			</actions>
+		</cue>
+
+		<cue name="On_Fit_Preset_Kind" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Fit'" control="'preset_kind'"/>
+			</conditions>
+			<actions>
+				<set_value name="$kind" exact="event.param3"/>
+				<do_if value="not $kind">
+					<set_value name="$kind" exact="event.param"/>
+				</do_if>
+				<set_value name="md.$cm90.$shipui.$pending_kind" exact="$kind"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Fit_Preset" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Fit'" control="'preset'"/>
+			</conditions>
+			<actions>
+				<set_value name="$id" exact="event.param3"/>
+				<do_if value="not $id">
+					<set_value name="$id" exact="event.param"/>
+				</do_if>
+				<set_value name="md.$cm90.$shipui.$pending_id" exact="$id"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Fit_Preset_Name" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Fit'" control="'preset_name'"/>
+			</conditions>
+			<actions>
+				<do_if value="not md.$cm90.$shipui.$presets?">
+					<set_value name="md.$cm90.$shipui.$presets" exact="[]"/>
+				</do_if>
+				<set_value name="$name" exact="event.param3"/>
+				<do_if value="not $name">
+					<set_value name="$name" exact="event.param"/>
+				</do_if>
+				<do_if value="not $name">
+					<set_value name="$name" exact="md.$cm90.$shipui.$pending_id"/>
+				</do_if>
+				<set_value name="$kind" exact="md.$cm90.$shipui.$pending_kind"/>
+				<do_if value="not $kind">
+					<set_value name="$kind" exact="'author'"/>
+				</do_if>
+				<append_to_list name="md.$cm90.$shipui.$presets" exact="table[$id = md.$cm90.$shipui.$pending_id, $name = $name, $kind = $kind]"/>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit preset kind=' + $kind + ' id=' + @md.$cm90.$shipui.$pending_id + ' name=' + $name + ' n=' + md.$cm90.$shipui.$presets.count"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Presets_Ready" instantiate="true" namespace="this">
+			<conditions>
+				<event_ui_triggered screen="'CM90Fit'" control="'presets_ready'"/>
+			</conditions>
+			<actions>
+				<set_value name="$n" exact="event.param3"/>
+				<do_if value="not $n">
+					<set_value name="$n" exact="event.param"/>
+				</do_if>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit presets_ready n=' + $n + ' list=' + @md.$cm90.$shipui.$presets.count"/>
+				<do_if value="@md.$cm90.$pane == 'ship' and @md.$cm90.$shipui.$view == 'board' and @md.$cm90.$menuopen">
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ship presets ready draw n=' + @md.$cm90.$shipui.$presets.count"/>
+					<signal_cue_instantly cue="Redraw"/>
+				</do_if>
+			</actions>
+		</cue>
+	</cues>
+</mdscript>

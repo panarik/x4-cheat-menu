@@ -2,11 +2,11 @@
 
 ## About this mod
 
-A cheat menu for X4 Foundations — a constructor for game situations. Version **1.38**, author **qadetmir**.
+A cheat menu for X4 Foundations — a constructor for game situations. Version **1.71**, author **qadetmir**.
 
 The menu reads what your install actually has loaded — the same ware library as the in-game creative constructor. Vanilla, the DLC you own, and every enabled mod. No hardcoded lists: ships, combat fleets, and stations that normally take hours of waiting appear in a few clicks.
 
-Four tools in one window: **Build Ship**, **Build Wing**, **Spawn Stations**, and **Spawn scene**. Open it with ESC → Extension Options → Cheat Menu 9.0. You need a loaded save: the option is not on the title screen.
+Five tools in one window: **Build Ship**, **Build Wing**, **Spawn Stations**, **Spawn scene**, and **Expeditions**. Open it with ESC → Extension Options → Cheat Menu 9.0. You need a loaded save: the option is not on the title screen.
 
 ## Requirements and installation
 
@@ -23,11 +23,13 @@ Tested on X4 Foundations **8.00** and **9.00**, and with the latest version of t
 Any ship that exists in your install: vanilla, your DLC, and every ship from enabled mods. The list is grouped by races and factions from that install, including custom ones from ship mods, then by size, then by name. Each group row shows how many of its ships exist in your install.
 
 1. Click **Build Ship** in the left column. The races and factions open across the window. Pick one.
-2. The next screen is three columns: **Step 1: Size**, **Step 2: Name**, **Step 3: Owner**. Pick a size, then a name. The right column lists who receives the hull — **Player** is the first row, so you can also give a Teladi hull to the Terrans.
-3. **Step 4: Choose ship modules.** Pick a kit for that hull: **Auto from found modules**, every preset you saved in the game for this hull, and an author kit when the hull ships with one. Saved kits are copied as they are — slots a kit left empty stay empty.
-4. **Step 5: Choose quantity of ships.** Any count from 1 to 20. The ships appear near you, at a safe position, and belong to the owner you picked. Until you pick one, they stay yours.
+2. The top of the ship screen has the big **BUILD** button: pressing it spawns the hull straight away with your current options — you never have to scroll to the bottom to build a default ship. Below it, **Select ship type** holds three columns: **Step 1: Size**, **Step 2: Name**, **Step 3: Owner**. Pick a size, then a name. The right column lists who receives the hull — **Player** is the first row, so you can also give a Teladi hull to the Terrans.
+3. **Options** sit below the ship type. Crew and Ship modules share a row: **All service crew (default)** or **Half marines** (50% service crew, 50% marines), and for modules **Auto: mixed modules**, **Auto: guns only, no missiles**, **Auto: missile ship**, every preset you saved in the game for this hull, and an author kit when the hull ships with one. Guns-only replaces missile weapons and turrets with guns; missile ship keeps only missile weapons and turrets and supplies their ammunition. Saved kits are copied as they are — slots a kit left empty stay empty.
+4. **Chassis / Engine / Shield / Weapon mods:** each modification dropdown defaults to **No mod**. Pick one to install that modification on its slot at maximum tier and reroll its bonus values up to 10 times for a top-tier roll. Leave **No mod** to keep the slot unmodified.
+5. **Cargo and Drones:** **Cargo hold** defaults to **No cargo fill**. For a mobile shipyard such as the Olympus, **Fill 50% of shipyard storage plan** and **100% of shipyard storage plan** stock the hold with the shipyard's planned wares plus the shipbuilding resources of all economies (and water for Boron), splitting the hold volume so no single ware eats all of it. **Drones** defaults to **No drones**; **Full drone bays (all compatible drones)** loads every drone type compatible with the hull's unit bays (including build drones) up to bay capacity.
+6. The last dropdown sets the ship **quantity** (default **1**, values 1–20). Click **BUILD**: the ships appear near you, at a safe position, and belong to the owner you picked. Until you pick one, they stay yours.
 
-The crew is a full five-star set. Crew race is argon / paranid / teladi. The automatic kit is built from compatible modules that are loaded; equipment a ship pack excluded from its generated loadouts is left off the automatic path — a saved preset still installs it.
+The crew is a full five-star set, including boarding skill for marines. Crew race is argon / paranid / teladi. The automatic kit is built from compatible modules that are loaded; equipment a ship pack excluded from its generated loadouts is left off the automatic path — a saved preset still installs it.
 
 ### Build Wing — place several combat fleets
 
@@ -52,6 +54,12 @@ Build a station from the module list of any race, connectors included. The stati
 ### Spawn scene — place a set piece
 
 **Spawn scene** starts with two steps. **Step 1: Choose type** is the left column: **Landmarks** or **Plans**. **Step 2: Choose race** appears on the right after a type, and only lists races that have that type. **Choose scene** then lists that pair. Picking a scene places it in front of your ship. A blueprint sits 20 km ahead. A mesh sits 3 km ahead, so a small one is visible. A landmark that is only glued to its system, with no blueprint and no mesh, is not in the lists.
+
+### Expeditions — staged encounters and story missions
+
+Open **Expeditions** in the left column, choose an encounter, placement, and distance, then press **START EXPEDITION**. Wave scenarios spawn escalating hostile groups; **STOP WAVES** prevents later waves but leaves ships already spawned in the world.
+
+**Episode 1: Escort the Signal** starts a story mission in the native Mission Manager. Escort an Argon research vessel to an abandoned relay, repel a Buccaneer ambush, protect the crew while they decode a transmission, and survive a Xenon attack. Monitor communications and recorded Betty announcements accompany the four mission objectives. The mission fails if the research vessel is destroyed; STOP aborts it without removing objects already created.
 
 ## Shout outs
 

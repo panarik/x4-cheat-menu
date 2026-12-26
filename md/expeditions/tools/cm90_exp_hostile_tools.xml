@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions tool: configure a ship as an armed hostile attacker.
+  One public operation per file. Contract v1, synchronous include_actions.
+  Call: md.cm90_exp_hostile_tools.PrepareHostile
+  Input:  $exp_request = table[$ship, $faction, $target, $level = 1.0, $skill = 15]
+  Output: $exp_result = table[$tool, $version, $ok, $error, $ship, $equipped, $attack_ordered]
+-->
+<mdscript name="cm90_exp_hostile_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+	<cues>
+		<library name="PrepareHostile">
+			<actions>
+				<set_value name="$ph_req" exact="$exp_request"/>
+				<set_value name="$ph_ship" exact="$ph_req.$ship"/>
+				<set_value name="$ph_level" exact="1.0"/><do_if value="$ph_req.$level?"><set_value name="$ph_level" exact="$ph_req.$level"/></do_if>
+				<set_value name="$ph_skill" exact="15"/><do_if value="$ph_req.$skill?"><set_value name="$ph_skill" exact="$ph_req.$skill"/></do_if>
+				<set_value name="$ph_equipped" exact="false"/>
+				<set_value name="$ph_ordered" exact="false"/>
+				<set_value name="$ph_error" exact="''"/>
+				<do_if value="not $ph_ship? or not $ph_ship.exists"><set_value name="$ph_error" exact="'ship_unavailable'"/></do_if>
+				<do_elseif value="not $ph_req.$target? or not $ph_req.$target.exists"><set_value name="$ph_error" exact="'attack_target_unavailable'"/></do_elseif>
+				<do_else>
+					<set_object_relation_behaviour object="$ph_ship" disable="true"/>
+					<generate_loadout result="$ph_loadouts" macro="$ph_ship.macro" faction="$ph_req.$faction" level="$ph_level" variation="0"/>
+					<do_if value="$ph_loadouts and $ph_loadouts.count gt 0">
+						<apply_loadout object="$ph_ship" loadout="$ph_loadouts.{1}"/>
+						<set_value name="$ph_equipped" exact="true"/>
+					</do_if>
+					<do_else><signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool ship.prepare loadout unavailable ship=' + $ph_ship"/></do_else>
+					<set_value name="$ph_crew" exact="$ph_ship.people.list"/>
+					<do_if value="$ph_crew and $ph_crew.count gt 0">
+						<do_all exact="$ph_crew.count" counter="$ph_j">
+							<set_skill object="$ph_ship" template="$ph_crew.{$ph_j}" type="skilltype.piloting" exact="$ph_skill"/>
+							<set_skill object="$ph_ship" template="$ph_crew.{$ph_j}" type="skilltype.morale" exact="$ph_skill"/>
+						</do_all>
+					</do_if>
+					<cancel_all_orders object="$ph_ship"/><create_order object="$ph_ship" id="'Attack'"><param name="primarytarget" value="$ph_req.$target"/><param name="pursuetargets" value="true"/></create_order>
+					<set_value name="$ph_ordered" exact="true"/>
+				</do_else>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool ship.prepare_hostile ok=' + ($ph_error == '') + ' ship=' + $ph_ship + ' shippos=' + (if $ph_ship? and $ph_ship.exists then $ph_ship.position else null) + ' target=' + $ph_req.$target + ' targetpos=' + (if $ph_req.$target? and $ph_req.$target.exists then $ph_req.$target.position else null) + ' equipped=' + $ph_equipped + ' ordered=' + $ph_ordered"/>
+		<set_value name="$exp_result" exact="table[$tool = 'ship.prepare_hostile', $version = 1, $ok = $ph_error == '', $error = $ph_error, $ship = $ph_ship, $equipped = $ph_equipped, $attack_ordered = $ph_ordered]"/>
+			</actions>
+		</library>
+	</cues>
+</mdscript>

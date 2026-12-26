@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions tool: close a specific cutscene window explicitly. Contract v1.
+  One public operation per file. Call: md.cm90_exp_comm_close_tools.Close
+  Input $exp_request = table[$cutsceneid, $sound = true]
+  Output $exp_result = table[$tool, $version = 1, $ok, $error, $cutsceneid, $closed]
+-->
+<mdscript name="cm90_exp_comm_close_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Close">
+      <actions>
+        <set_value name="$cl_req" exact="$exp_request"/>
+        <set_value name="$cl_id" exact="if $cl_req.$cutsceneid != null then $cl_req.$cutsceneid else null"/>
+        <set_value name="$cl_sound" exact="if $cl_req.$sound? then $cl_req.$sound else true"/>
+        <set_value name="$cl_done" exact="false"/>
+        <do_if value="$cl_id != null">
+          <stop_cutscene cutscene="$cl_id"/>
+          <do_if value="$cl_sound"><play_sound sound="'comm_incoming_off'" type="ui"/></do_if>
+          <set_value name="$cl_done" exact="true"/>
+        </do_if>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool comm.close cutscene=' + $cl_id + ' closed=' + $cl_done + ' age=' + player.age"/>
+        <set_value name="$exp_result" exact="table[$tool = 'comm.close', $version = 1, $ok = true, $error = '', $cutsceneid = $cl_id, $closed = $cl_done]"/>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Ship UI. Draws md.$cm90.$shipui only. No decisions, no state writes,
+  no engine calls, no Refresh_Menu. Clicks point at the UI model.
+-->
+<mdscript name="cm90_ship_ui" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+	<cues>
+		<cue name="Fill_Races" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[
+						$col = 2, $colSpan = 3, $halign = 'left', $fontsize = 13, $wordwrap = true,
+						$text = {357423,9011}
+					]"/>
+				<do_if value="not @md.$cm90.$shipui.$races_rows.count">
+					<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]"/>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[
+							$col = 2, $colSpan = 3, $halign = 'left', $wordwrap = true,
+							$text = {357423,9013}
+						]"/>
+				</do_if>
+				<do_for_each name="$b" in="md.$cm90.$shipui.$races_rows">
+					<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[
+							$col = 2, $colSpan = 3, $echo = $b.$key, $onClick = md.cm90_ship_ui_model.On_Race,
+							$text = table[$text = $b.$label, $halign = 'left']
+						]"/>
+				</do_for_each>
+			</actions>
+		</cue>
+
+		<cue name="Fill_Board" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[
+						$col = 2, $colSpan = 2, $onClick = md.cm90_ship_ui_model.On_Build,
+						$bgColor = 'Color.table_row_highlight',
+						$text = table[$text = {357423,9062}, $halign = 'center']
+					]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[
+						$col = 4, $onClick = md.cm90_ship_ui_model.On_Back,
+						$text = table[$text = {357423,9010}, $halign = 'left']
+					]"/>
+
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[
+						$col = 2, $colSpan = 3, $halign = 'left', $fontsize = 13, $font = 'Helper.standardFontBold',
+						$text = '----------------------------------------  ' + {357423,9060}
+					]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[
+						$col = 2, $halign = 'left', $fontsize = 13, $text = {357423,9034}
+					]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[
+						$col = 3, $halign = 'left', $fontsize = 13, $text = {357423,9035}
+					]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[
+						$col = 4, $halign = 'left', $fontsize = 13, $text = {357423,9036}
+					]"/>
+				<set_value name="$nrows" exact="md.$cm90.$shipui.$size_rows.count"/>
+				<do_if value="md.$cm90.$shipui.$name_rows.count gt $nrows">
+					<set_value name="$nrows" exact="md.$cm90.$shipui.$name_rows.count"/>
+				</do_if>
+				<do_if value="md.$cm90.$shipui.$owner_rows.count gt $nrows">
+					<set_value name="$nrows" exact="md.$cm90.$shipui.$owner_rows.count"/>
+				</do_if>
+				<do_if value="$nrows lt 1">
+					<set_value name="$nrows" exact="1"/>
+				</do_if>
+				<do_all exact="$nrows" counter="$i">
+					<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+					<do_if value="$i le md.$cm90.$shipui.$size_rows.count">
+						<set_value name="$sz" exact="md.$cm90.$shipui.$size_rows.{$i}"/>
+						<do_if value="$sz.$id == md.$cm90.$shipui.$class">
+							<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[
+									$col = 2, $echo = $sz.$id, $onClick = md.cm90_ship_ui_model.On_Size,
+									$bgColor = 'Color.table_row_highlight',
+									$text = table[$text = $sz.$label, $halign = 'left']
+								]"/>
+						</do_if>
+						<do_else>
+							<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[
+									$col = 2, $echo = $sz.$id, $onClick = md.cm90_ship_ui_model.On_Size,
+									$text = table[$text = $sz.$label, $halign = 'left']
+								]"/>
+						</do_else>
+					</do_if>
+					<do_if value="$i le md.$cm90.$shipui.$name_rows.count">
+						<set_value name="$sh" exact="md.$cm90.$shipui.$name_rows.{$i}"/>
+						<do_if value="$sh.$kind == 'prev'">
+							<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[
+									$col = 3, $onClick = md.cm90_ship_ui_model.On_Ship_Prev,
+									$text = table[$text = $sh.$label, $halign = 'left']
+								]"/>
+						</do_if>
+						<do_elseif value="$sh.$kind == 'next'">
+							<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[
+									$col = 3, $onClick = md.cm90_ship_ui_model.On_Ship_Next,
+									$text = table[$text = $sh.$label, $halign = 'left']
+								]"/>
+						</do_elseif>
+						<do_elseif value="@$sh.$ware.id and @$sh.$ware.id == @md.$cm90.$shipui.$ware.id">
+							<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[
+									$col = 3, $echo = $sh.$ware, $onClick = md.cm90_ship_ui_model.On_Ship,
+									$bgColor = 'Color.table_row_highlight',
+									$mouseOverText = @$sh.$ware.id,
+									$text = table[$text = $sh.$label, $halign = 'left']
+								]"/>
+						</do_elseif>
+						<do_else>
+							<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[
+									$col = 3, $echo = $sh.$ware, $onClick = md.cm90_ship_ui_model.On_Ship,
+									$mouseOverText = @$sh.$ware.id,
+									$text = table[$text = $sh.$label, $halign = 'left']
+								]"/>
+						</do_else>
+					</do_if>
+					<do_if value="$i le md.$cm90.$shipui.$owner_rows.count">
+						<set_value name="$ow" exact="md.$cm90.$shipui.$owner_rows.{$i}"/>
+						<do_if value="$ow.$kind == 'prev'">
+							<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[
+									$col = 4, $onClick = md.cm90_ship_ui_model.On_Owner_Prev,
+									$text = table[$text = $ow.$label, $halign = 'left']
+								]"/>
+						</do_if>
+						<do_elseif value="$ow.$kind == 'next'">
+							<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[
+									$col = 4, $onClick = md.cm90_ship_ui_model.On_Owner_Next,
+									$text = table[$text = $ow.$label, $halign = 'left']
+								]"/>
+						</do_elseif>
+						<do_elseif value="$ow.$id == @md.$cm90.$shipui.$ownerid">
+							<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[
+									$col = 4, $echo = $ow.$id, $onClick = md.cm90_ship_ui_model.On_Owner,
+									$bgColor = 'Color.table_row_highlight',
+									$text = table[$text = $ow.$label, $halign = 'left']
+								]"/>
+						</do_elseif>
+						<do_else>
+							<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[
+									$col = 4, $echo = $ow.$id, $onClick = md.cm90_ship_ui_model.On_Owner,
+									$text = table[$text = $ow.$label, $halign = 'left']
+								]"/>
+						</do_else>
+					</do_if>
+				</do_all>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[
+						$col = 2, $colSpan = 3, $halign = 'left', $fontsize = 13, $font = 'Helper.standardFontBold',
+						$text = '----------------------------------------  ' + {357423,9061}
+					]"/>
+
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Dropdown" param="table[
+						$col = 2, $colSpan = 1,
+						$options = md.$cm90.$shipui.$crew_options,
+						$textOverride = md.$cm90.$shipui.$step5,
+						$onDropDownConfirmed = md.cm90_ship_ui_model.On_Crew
+					]"/>
+				<do_if value="@md.$cm90.$shipui.$ware.id">
+					<signal_cue_instantly cue="md.Simple_Menu_API.Make_Dropdown" param="table[
+							$col = 3, $colSpan = 2,
+							$options = md.$cm90.$shipui.$mod_options,
+							$textOverride = md.$cm90.$shipui.$step4,
+							$onDropDownConfirmed = md.cm90_ship_ui_model.On_Module
+						]"/>
+				</do_if>
+				<do_else>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[
+							$col = 3, $colSpan = 2, $halign = 'left', $fontsize = 13,
+							$text = {357423,9038}
+						]"/>
+				</do_else>
+
+				<do_if value="@md.$cm90.$shipui.$ware.id">
+					<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Make_Dropdown" param="table[
+							$col = 2, $colSpan = 1,
+							$options = md.$cm90.$shipui.$chassis_options,
+							$textOverride = md.$cm90.$shipui.$step6c,
+							$onDropDownConfirmed = md.cm90_ship_ui_model.On_Chassis_Mod
+						]"/>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Make_Dropdown" param="table[
+							$col = 3, $colSpan = 2,
+							$options = md.$cm90.$shipui.$engine_options,
+							$textOverride = md.$cm90.$shipui.$step6e,
+							$onDropDownConfirmed = md.cm90_ship_ui_model.On_Engine_Mod
+						]"/>
+
+					<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Make_Dropdown" param="table[
+							$col = 2, $colSpan = 1,
+							$options = md.$cm90.$shipui.$shield_options,
+							$textOverride = md.$cm90.$shipui.$step6s,
+							$onDropDownConfirmed = md.cm90_ship_ui_model.On_Shield_Mod
+						]"/>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Make_Dropdown" param="table[
+							$col = 3, $colSpan = 2,
+							$options = md.$cm90.$shipui.$weapon_options,
+							$textOverride = md.$cm90.$shipui.$step6w,
+							$onDropDownConfirmed = md.cm90_ship_ui_model.On_Weapon_Mod
+						]"/>
+
+					<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Make_Dropdown" param="table[
+							$col = 2, $colSpan = 1,
+							$options = md.$cm90.$shipui.$cargo_options,
+							$textOverride = md.$cm90.$shipui.$step7c,
+							$onDropDownConfirmed = md.cm90_ship_ui_model.On_Cargo_Mode
+						]"/>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Make_Dropdown" param="table[
+							$col = 3, $colSpan = 2,
+							$options = md.$cm90.$shipui.$drone_options,
+							$textOverride = md.$cm90.$shipui.$step7d,
+							$onDropDownConfirmed = md.cm90_ship_ui_model.On_Drone_Mode
+						]"/>
+
+				</do_if>
+
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Dropdown" param="table[
+						$col = 2, $colSpan = 1,
+						$options = md.$cm90.$shipui.$qty_options,
+						$textOverride = md.$cm90.$shipui.$qty_label,
+						$onDropDownConfirmed = md.cm90_ship_ui_model.On_Qty
+					]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[
+						$col = 3, $colSpan = 2, $halign = 'left', $fontsize = 13,
+						$text = {357423,9064}
+					]"/>
+			</actions>
+		</cue>
+	</cues>
+</mdscript>

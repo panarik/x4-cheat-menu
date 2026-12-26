@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<content id="qadetmir_cheatmenu" name="Cheat Menu 9.0" description="Cheat Menu 9.0 v1.38. Requires SirNukes Mod Support APIs (Simple Menu)." version="138" author="qadetmir" save="0" date="2026-10-17" sync="false" lastupdate="1792185727">
+<content id="qadetmir_cheatmenu" name="Cheat Menu 9.0" description="Cheat Menu 9.0 v1.83. Requires SirNukes Mod Support APIs (Simple Menu)." version="183" author="qadetmir" save="0" date="2026-12-26" sync="false" lastupdate="1798317778">
 	<dependency id="ws_2042901274" optional="false" name="SirNukes Mod Support APIs"/>
 </content>

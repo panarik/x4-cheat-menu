@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions scene-object tool v1.
+  include_actions ref="md.cm90_exp_object_tools.Create"
+  Input: $exp_request = table[$macro, $factionid = 'ownerless', $fallback = 'player',
+                              $place, $xkm, $ykm, $zkm, $distancekm, $spinning = false]
+  Output: $exp_result = table[$tool, $version, $ok, $error, $object, $faction, $placement]
+-->
+<mdscript name="cm90_exp_object_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+	<cues>
+		<library name="Create">
+			<actions>
+				<set_value name="$ob_req" exact="$exp_request"/>
+				<set_value name="$exp_request" exact="table[$place = $ob_req.$place, $xkm = $ob_req.$xkm, $ykm = $ob_req.$ykm, $zkm = $ob_req.$zkm, $distancekm = $ob_req.$distancekm]"/>
+				<include_actions ref="md.cm90_exp_placement_tools.Normalize"/>
+				<set_value name="$ob_place" exact="$exp_result"/>
+				<set_value name="$exp_request" exact="table[$id = $ob_req.$factionid, $fallback = $ob_req.$fallback]"/>
+				<include_actions ref="md.cm90_exp_faction_tools.Resolve"/>
+				<set_value name="$ob_faction" exact="$exp_result"/>
+				<set_value name="$ob_object" exact="null"/>
+				<set_value name="$ob_error" exact="''"/>
+				<do_if value="not $ob_req.$macro"><set_value name="$ob_error" exact="'object_macro_missing'"/></do_if>
+				<do_elseif value="not $ob_place.$ok"><set_value name="$ob_error" exact="$ob_place.$error"/></do_elseif>
+				<do_elseif value="not $ob_faction.$ok"><set_value name="$ob_error" exact="$ob_faction.$error"/></do_elseif>
+				<do_else>
+					<create_object name="$ob_object" macro="$ob_req.$macro" zone="$ob_place.$zone" owner="$ob_faction.$faction" spinning="false">
+						<safepos object="$ob_place.$anchor" x="$ob_place.$xkm * 1km" y="$ob_place.$ykm * 1km" z="$ob_place.$zkm * 1km"/>
+					</create_object>
+					<do_if value="not $ob_object? or not $ob_object.exists"><set_value name="$ob_error" exact="'object_create_failed'"/></do_if>
+				</do_else>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool object.create ok=' + ($ob_error == '') + ' error=' + $ob_error + ' object=' + $ob_object"/>
+				<set_value name="$exp_result" exact="table[$tool = 'object.create', $version = 1, $ok = $ob_error == '', $error = $ob_error, $object = $ob_object, $faction = $ob_faction.$faction, $placement = $ob_place]"/>
+			</actions>
+		</library>
+	</cues>
+</mdscript>

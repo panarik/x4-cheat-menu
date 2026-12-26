@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions station tool v1.
+  include_actions ref="md.cm90_exp_station_tools.Create"
+  Input: $exp_request = table[$macro, $constructionplan, $state, $factionid, $fallback,
+                              $place, $xkm, $ykm, $zkm, $distancekm]
+  Output: $exp_result = table[$tool, $version, $ok, $error, $station, $faction, $placement]
+  With no macro the proven base station macro is used. A construction plan is optional.
+-->
+<mdscript name="cm90_exp_station_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+	<cues>
+		<library name="Create">
+			<actions>
+				<set_value name="$st_req" exact="$exp_request"/>
+				<set_value name="$exp_request" exact="table[$place = $st_req.$place, $xkm = $st_req.$xkm, $ykm = $st_req.$ykm, $zkm = $st_req.$zkm, $distancekm = $st_req.$distancekm]"/>
+				<include_actions ref="md.cm90_exp_placement_tools.Normalize"/>
+				<set_value name="$st_place" exact="$exp_result"/>
+				<set_value name="$exp_request" exact="table[$id = $st_req.$factionid, $fallback = $st_req.$fallback]"/>
+				<include_actions ref="md.cm90_exp_faction_tools.Resolve"/>
+				<set_value name="$st_faction" exact="$exp_result"/>
+				<set_value name="$st_macro" exact="$st_req.$macro"/>
+				<do_if value="not $st_macro"><set_value name="$st_macro" exact="macro.station_gen_factory_base_01_macro"/></do_if>
+				<set_value name="$st_state" exact="$st_req.$state"/>
+				<do_if value="not $st_state"><set_value name="$st_state" exact="componentstate.construction"/></do_if>
+				<do_if value="$st_req.$constructionplan? and not $st_req.$state?"><set_value name="$st_state" exact="componentstate.operational"/></do_if>
+				<set_value name="$st_station" exact="null"/>
+				<set_value name="$st_error" exact="''"/>
+				<do_if value="not $st_place.$ok"><set_value name="$st_error" exact="$st_place.$error"/></do_if>
+				<do_elseif value="not $st_faction.$ok"><set_value name="$st_error" exact="$st_faction.$error"/></do_elseif>
+				<do_else>
+					<do_if value="$st_req.$constructionplan?">
+						<create_station name="$st_station" macro="$st_macro" constructionplan="$st_req.$constructionplan" zone="$st_place.$zone" owner="$st_faction.$faction" state="$st_state">
+							<safepos object="$st_place.$anchor" x="$st_place.$xkm * 1km" y="$st_place.$ykm * 1km" z="$st_place.$zkm * 1km"/>
+						</create_station>
+					</do_if>
+					<do_else>
+						<create_station name="$st_station" macro="$st_macro" zone="$st_place.$zone" owner="$st_faction.$faction" state="$st_state">
+							<safepos object="$st_place.$anchor" x="$st_place.$xkm * 1km" y="$st_place.$ykm * 1km" z="$st_place.$zkm * 1km"/>
+						</create_station>
+					</do_else>
+					<do_if value="not $st_station? or not $st_station.exists"><set_value name="$st_error" exact="'station_create_failed'"/></do_if>
+				</do_else>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool station.create ok=' + ($st_error == '') + ' error=' + $st_error + ' station=' + $st_station"/>
+				<set_value name="$exp_result" exact="table[$tool = 'station.create', $version = 1, $ok = $st_error == '', $error = $st_error, $station = $st_station, $faction = $st_faction.$faction, $placement = $st_place]"/>
+			</actions>
+		</library>
+	</cues>
+</mdscript>

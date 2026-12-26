@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions tool: release ships from hold.station lock.
+  reset_relation_boost removes per-ship +1.0 player affinity; cancel_all_orders aborts Wait holdfire
+  (order.wait cleanup restores weapon modes) and clears noattackresponse. Leaves clean Wait baseline
+  so caller can immediately issue Move / PrepareHostile without job AI interference.
+  Contract v1, synchronous include_actions ref="md.cm90_exp_release_station_tools.Release".
+  Input $exp_request = table[$ships]
+  Output $exp_result = table[$tool, $version, $ok, $error, $count]
+-->
+<mdscript name="cm90_exp_release_station_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Release">
+      <actions>
+        <set_value name="$rl_req" exact="$exp_request"/>
+        <set_value name="$rl_count" exact="0"/><set_value name="$rl_error" exact="''"/>
+        <do_if value="not $rl_req.$ships?"><set_value name="$rl_error" exact="'ships_required'"/></do_if>
+        <do_elseif value="$rl_req.$ships.count == 0"><set_value name="$rl_error" exact="'ships_empty'"/></do_elseif>
+        <do_else>
+          <do_for_each name="$rl_s" in="$rl_req.$ships">
+            <do_if value="$rl_s != null">
+              <do_if value="$rl_s.exists">
+                <reset_relation_boost object="$rl_s" faction="faction.player"/>
+                <cancel_all_orders object="$rl_s"/>
+                <create_order name="$rl_order" object="$rl_s" id="'Wait'" default="true"/>
+                <set_value name="$rl_count" operation="add"/>
+                <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool hold.release ship=' + $rl_s + ' name=' + $rl_s.knownname + ' pos=' + $rl_s.position + ' age=' + player.age"/>
+              </do_if>
+            </do_if>
+          </do_for_each>
+        </do_else>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool hold.release summary count=' + $rl_count + ' error=' + $rl_error + ' age=' + player.age"/>
+        <set_value name="$exp_result" exact="table[$tool = 'hold.release', $version = 1, $ok = $rl_error == '', $error = $rl_error, $count = $rl_count]"/>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

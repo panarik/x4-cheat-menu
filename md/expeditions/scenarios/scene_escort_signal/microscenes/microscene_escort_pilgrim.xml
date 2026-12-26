@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="cm90_microscene_escort_pilgrim" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <!-- Escort Pilgrim microscene: mission objective changes to 'Escort Pilgrim' and Pilgrim departs in travel mode along +X. -->
+  <cues>
+    <cue name="Mission_Host" namespace="this" checkinterval="5s">
+      <conditions><check_value value="false"/></conditions>
+      <actions><set_value name="$ep_mh" exact="player.age"/></actions>
+    </cue>
+
+    <cue name="Start" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <signal_cue_instantly cue="Stop"/>
+      <set_value name="$ep_run" exact="1"/><do_if value="md.$cm90.$micro.$escortseq != null"><set_value name="$ep_run" exact="md.$cm90.$micro.$escortseq + 1"/></do_if><set_value name="md.$cm90.$micro.$escortseq" exact="$ep_run"/>
+      <set_value name="$ict_dist" exact="12"/><do_if value="event.param.$dist?"><set_value name="$ict_dist" exact="event.param.$dist"/></do_if>
+      <!-- Pilgrim (Helios E) stationary briefly in front of player, then departs on a long travel-drive leg. -->
+      <set_value name="$ms_request" exact="table[$place = 'ahead', $distancekm = $ict_dist, $xkm = 0, $ykm = 0, $zkm = 0]"/>
+      <include_actions ref="md.cm90_microscene_pilgrim_reveal.Spawn"/>
+      <set_value name="md.$cm90.$micro.$pilgrimescort" exact="table[$active = $ms_result.$ok, $ship = $ms_result.$ship, $runid = $ep_run]"/>
+      <do_if value="$ms_result.$ok">
+        <set_value name="$exp_request" exact="table[$ship = $ms_result.$ship, $floor = 5]"/><include_actions ref="md.cm90_exp_hull_floor_tools.Set"/>
+        <set_value name="$exp_request" exact="table[$missioncue = md.cm90_microscene_escort_pilgrim.Mission_Host, $name = 'Escort Pilgrim', $description = 'Accompany survey vessel Pilgrim on her course. Keep close to Mara Venn.', $type = missiontype.plot, $faction = faction.argon, $abortable = true, $briefing = table[$step = 1, $action = objective.custom, $customaction = 'Escort Pilgrim', $object = $ms_result.$ship, $radius = 20km, $text = 'Escort Pilgrim']]"/>
+        <include_actions ref="md.cm90_exp_mission_create_tools.Create"/>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO escort_pilgrim mission.create ok=' + $exp_result.$ok + ' error=' + $exp_result.$error + ' text=Escort Pilgrim age=' + player.age"/>
+        <set_value name="md.$cm90.$micro.$status" exact="'Mission updated: Escort Pilgrim. Pilgrim preparing travel departure...'"/>
+        <signal_cue_instantly cue="Depart" param="$ep_run"/>
+      </do_if>
+      <do_else><set_value name="md.$cm90.$micro.$active" exact="false"/><set_value name="md.$cm90.$micro.$status" exact="'Escort Pilgrim setup failed: ' + $ms_result.$error"/></do_else>
+    </actions></cue>
+
+    <!-- 2s beat so player sees updated objective, then Pilgrim starts long Move with travel drive enabled ($noboost=false -> travel="not $noboost"). -->
+    <cue name="Depart" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><delay exact="2s"/><actions>
+      <do_if value="md.$cm90.$micro.$pilgrimescort != null"><do_if value="md.$cm90.$micro.$pilgrimescort.$active and md.$cm90.$micro.$pilgrimescort.$runid == event.param">
+        <set_value name="$ep_ship" exact="md.$cm90.$micro.$pilgrimescort.$ship"/>
+        <do_if value="$ep_ship != null"><do_if value="$ep_ship.exists">
+          <set_value name="$exp_request" exact="table[$space = $ep_ship.sector, $x = $ep_ship.position.x + 150km, $y = $ep_ship.position.y, $z = $ep_ship.position.z]"/><include_actions ref="md.cm90_exp_position_tools.Create"/>
+          <set_value name="$ep_dest" exact="$exp_result.$position"/>
+          <set_value name="$exp_request" exact="table[$ship = $ep_ship, $sector = $ep_ship.sector, $position = $ep_dest, $noboost = false, $precise = true, $uselocalhighways = false]"/><include_actions ref="md.cm90_exp_move_tools.Move"/>
+          <set_value name="md.$cm90.$micro.$status" exact="'Escort Pilgrim: Pilgrim flying +X course with travel mode enabled - follow her!'"/>
+          <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO escort_pilgrim TRAVEL DEPART order ok=' + $exp_result.$ok + ' noboost=false dest=' + $ep_dest + ' from=' + $ep_ship.position + ' order=' + $exp_result.$order + ' age=' + player.age"/>
+        </do_if></do_if>
+      </do_if></do_if>
+    </actions></cue>
+
+    <cue name="Stop" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <do_if value="md.$cm90.$micro.$pilgrimescort != null">
+        <set_value name="$ep_st" exact="md.$cm90.$micro.$pilgrimescort"/>
+        <set_value name="md.$cm90.$micro.$pilgrimescort" exact="null"/>
+        <set_value name="$ep_st.$active" exact="false"/>
+        <set_value name="$exp_request" exact="table[$missioncue = md.cm90_microscene_escort_pilgrim.Mission_Host, $type = 'aborted', $reason = 'Escort microscene stopped']"/><include_actions ref="md.cm90_exp_mission_complete_tools.Complete"/>
+        <set_value name="$ic_floor_p" exact="$ep_st.$ship"/>
+        <do_if value="$ic_floor_p != null"><do_if value="$ic_floor_p.exists">
+          <set_value name="$exp_request" exact="table[$ship = $ic_floor_p, $floor = 0]"/><include_actions ref="md.cm90_exp_hull_floor_tools.Set"/>
+        </do_if></do_if>
+        <set_value name="$exp_request" exact="table[$objects = [$ep_st.$ship]]"/><include_actions ref="md.cm90_exp_object_remove_tools.Remove"/>
+      </do_if>
+    </actions></cue>
+  </cues>
+</mdscript>

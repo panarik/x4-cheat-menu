@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions later mission objective tool v1.
+  include_actions ref="md.cm90_exp_mission_objective_tools.Set"
+  Input: $exp_request = table[$missioncue, $step = 1, $action, $text, $customaction,
+                              $object OR $group, $offset, $radius, $silent = false,
+                              $updatebriefing = true]
+         $missioncue must be the same real cue reference used by mission.create.
+         Use mission.create $briefing for the initial objective; Set changes later steps.
+  Output: $exp_result = table[$tool, $version, $ok, $error, $missioncue, $step]
+-->
+<mdscript name="cm90_exp_mission_objective_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Set">
+      <actions>
+        <set_value name="$mo_req" exact="$exp_request"/>
+        <set_value name="$mo_error" exact="''"/>
+        <do_if value="not $mo_req.$step?"><set_value name="$mo_req.$step" exact="1"/></do_if>
+        <do_if value="not $mo_req.$updatebriefing?"><set_value name="$mo_req.$updatebriefing" exact="true"/></do_if>
+        <do_if value="not $mo_req.$text?"><set_value name="$mo_req.$text" exact="''"/></do_if>
+        <do_if value="not $mo_req.$customaction?"><set_value name="$mo_req.$customaction" exact="''"/></do_if>
+        <do_if value="not $mo_req.$offset?"><set_value name="$mo_req.$offset" exact="null"/></do_if>
+        <do_if value="not $mo_req.$radius?"><set_value name="$mo_req.$radius" exact="null"/></do_if>
+        <do_if value="not $mo_req.$silent?"><set_value name="$mo_req.$silent" exact="false"/></do_if>
+        <do_if value="not $mo_req.$missioncue?"><set_value name="$mo_error" exact="'mission_cue_missing'"/></do_if>
+        <do_elseif value="not $mo_req.$action?"><set_value name="$mo_error" exact="'objective_action_missing'"/></do_elseif>
+        <do_elseif value="not $mo_req.$object? and not $mo_req.$group? or $mo_req.$object? and $mo_req.$group?"><set_value name="$mo_error" exact="'objective_exactly_one_target_required'"/></do_elseif>
+        <do_elseif value="$mo_req.$action == objective.custom and not $mo_req.$customaction?"><set_value name="$mo_error" exact="'objective_customaction_missing'"/></do_elseif>
+        <do_else>
+          <do_if value="$mo_req.$updatebriefing and $mo_req.$object?">
+            <set_objective cue="$mo_req.$missioncue" step="$mo_req.$step" action="$mo_req.$action" customaction="$mo_req.$customaction" text="$mo_req.$text" object="$mo_req.$object" offset="$mo_req.$offset" radius="$mo_req.$radius" silent="$mo_req.$silent" updatebriefing="true"/>
+          </do_if>
+          <do_elseif value="$mo_req.$updatebriefing">
+            <set_objective cue="$mo_req.$missioncue" step="$mo_req.$step" action="$mo_req.$action" customaction="$mo_req.$customaction" text="$mo_req.$text" group="$mo_req.$group" offset="$mo_req.$offset" radius="$mo_req.$radius" silent="$mo_req.$silent" updatebriefing="true"/>
+          </do_elseif>
+          <do_elseif value="$mo_req.$object?">
+            <set_objective cue="$mo_req.$missioncue" step="$mo_req.$step" action="$mo_req.$action" customaction="$mo_req.$customaction" text="$mo_req.$text" object="$mo_req.$object" offset="$mo_req.$offset" radius="$mo_req.$radius" silent="$mo_req.$silent" updatebriefing="false"/>
+          </do_elseif>
+          <do_else>
+            <set_objective cue="$mo_req.$missioncue" step="$mo_req.$step" action="$mo_req.$action" customaction="$mo_req.$customaction" text="$mo_req.$text" group="$mo_req.$group" offset="$mo_req.$offset" radius="$mo_req.$radius" silent="$mo_req.$silent" updatebriefing="false"/>
+          </do_else>
+        </do_else>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool mission.objective ok=' + ($mo_error == '') + ' error=' + $mo_error + ' cue=' + $mo_req.$missioncue + ' step=' + $mo_req.$step + ' action=' + $mo_req.$action"/>
+        <set_value name="$exp_result" exact="table[$tool = 'mission.objective', $version = 1, $ok = $mo_error == '', $error = $mo_error, $missioncue = $mo_req.$missioncue, $step = $mo_req.$step]"/>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

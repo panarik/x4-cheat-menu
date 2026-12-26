@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions tool: coordinated group approach from remote spawn to rally point.
+  Every ship receives its OWN parallel destination slot (rally position + formation offset in heading frame)
+  via MoveGeneric precise=true, so ships never converge onto a single shared coordinate or string out in a conga line.
+  Contract v1, synchronous include_actions ref="md.cm90_exp_group_approach_tools.Approach".
+  Input $exp_request = table[$ships, $sector, $rally, $rotation, $offsets (list of table[$x, $y, $z] lengths), $noboost = false]
+  Output $exp_result = table[$tool, $version, $ok, $error, $count, $slots, $orders]
+-->
+<mdscript name="cm90_exp_group_approach_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Approach">
+      <actions>
+        <set_value name="$ga_req" exact="$exp_request"/>
+        <set_value name="$ga_error" exact="''"/><set_value name="$ga_slots" exact="[]"/><set_value name="$ga_orders" exact="[]"/><set_value name="$ga_count" exact="0"/>
+        <set_value name="$ga_noboost" exact="false"/>
+        <do_if value="$ga_req.$noboost?"><do_if value="$ga_req.$noboost != null"><set_value name="$ga_noboost" exact="$ga_req.$noboost"/></do_if></do_if>
+        <set_value name="$ga_rot" exact="player.ship.rotation"/>
+        <do_if value="$ga_req.$rotation?"><do_if value="$ga_req.$rotation != null"><set_value name="$ga_rot" exact="$ga_req.$rotation"/></do_if></do_if>
+        <do_if value="not $ga_req.$ships?"><set_value name="$ga_error" exact="'ships_required'"/></do_if>
+        <do_elseif value="$ga_req.$ships.count == 0"><set_value name="$ga_error" exact="'ships_empty'"/></do_elseif>
+        <do_elseif value="not $ga_req.$rally?"><set_value name="$ga_error" exact="'rally_required'"/></do_elseif>
+        <do_elseif value="not $ga_req.$sector?"><set_value name="$ga_error" exact="'sector_required'"/></do_elseif>
+        <do_else>
+          <set_value name="$ga_ships" exact="$ga_req.$ships"/>
+          <set_value name="$ga_offsets" exact="[]"/>
+          <do_if value="$ga_req.$offsets?"><do_if value="$ga_req.$offsets != null"><set_value name="$ga_offsets" exact="$ga_req.$offsets"/></do_if></do_if>
+          <set_value name="$ga_rally" exact="$ga_req.$rally"/>
+          <set_value name="$ga_sector" exact="$ga_req.$sector"/>
+          <do_all exact="$ga_ships.count" counter="$ga_i">
+            <set_value name="$ga_ship" exact="$ga_ships.{$ga_i}"/>
+            <set_value name="$ga_ox" exact="0m"/><set_value name="$ga_oy" exact="0m"/><set_value name="$ga_oz" exact="0m"/>
+            <do_if value="$ga_i le $ga_offsets.count">
+              <set_value name="$ga_off" exact="$ga_offsets.{$ga_i}"/>
+              <do_if value="$ga_off != null">
+                <set_value name="$ga_ox" exact="$ga_off.$x"/><set_value name="$ga_oy" exact="$ga_off.$y"/><set_value name="$ga_oz" exact="$ga_off.$z"/>
+              </do_if>
+            </do_if>
+            <set_value name="$ga_slot" exact="null"/><set_value name="$ga_order" exact="null"/>
+            <do_if value="$ga_ship != null">
+              <do_if value="$ga_ship.exists">
+                <transform_position name="$ga_slot" refposition="$ga_rally" refrotation="$ga_rot">
+                  <position x="$ga_ox" y="$ga_oy" z="$ga_oz"/>
+                </transform_position>
+                <cancel_all_orders object="$ga_ship"/>
+                <create_order name="$ga_order" object="$ga_ship" id="'MoveGeneric'" default="true">
+                  <param name="destination" value="$ga_sector"/>
+                  <param name="position" value="$ga_slot"/>
+                  <param name="precise" value="true"/>
+                  <param name="noboost" value="$ga_noboost"/>
+                  <param name="uselocalhighways" value="false"/>
+                  <param name="pursuetargets" value="false"/>
+                  <param name="recallsubordinates" value="false"/>
+                </create_order>
+                <append_to_list name="$ga_slots" exact="$ga_slot"/>
+                <append_to_list name="$ga_orders" exact="$ga_order"/>
+                <set_value name="$ga_count" operation="add"/>
+                <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool group.approach leg i=' + $ga_i + ' ship=' + $ga_ship + ' from=' + $ga_ship.position + ' slotpos=' + $ga_slot + ' legdistm=' + $ga_ship.distanceto.{$ga_slot} + ' noboost=' + $ga_noboost + ' order=' + $ga_order + ' age=' + player.age"/>
+              </do_if>
+            </do_if>
+          </do_all>
+          <do_if value="$ga_count == 0"><set_value name="$ga_error" exact="'no_valid_ships'"/></do_if>
+        </do_else>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool group.approach summary ok=' + ($ga_error == '') + ' error=' + $ga_error + ' orderedcount=' + $ga_count + ' slots=' + $ga_slots.count + ' rally=' + (if $ga_req.$rally? then $ga_req.$rally else null) + ' noboost=' + $ga_noboost + ' age=' + player.age"/>
+        <set_value name="$exp_result" exact="table[$tool = 'group.approach', $version = 1, $ok = $ga_error == '', $error = $ga_error, $count = $ga_count, $slots = $ga_slots, $orders = $ga_orders]"/>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

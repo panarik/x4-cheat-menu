@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Expeditions UI model. Sole writer of md.$cm90.$advui. -->
+<mdscript name="cm90_adv_ui_model" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+	<cues>
+		<cue name="Ensure_Ui" instantiate="true" namespace="this">
+			<conditions><event_cue_signalled/></conditions>
+			<actions>
+				<do_if value="not md.$cm90?"><set_value name="md.$cm90" exact="table[]"/></do_if>
+				<do_if value="not md.$cm90.$advui? or md.$cm90.$advui.$version != 2">
+					<set_value name="md.$cm90.$advui" exact="table[$version = 2, $pick = 'test', $label = 'Test contact', $dist = 15, $place = 'ahead', $xkm = 0, $ykm = 0, $zkm = 15, $status = 'Idle']"/>
+				</do_if>
+			</actions>
+		</cue>
+
+		<cue name="Fill_Status" instantiate="true" namespace="this">
+			<conditions><event_cue_signalled/></conditions>
+			<actions>
+				<do_if value="md.$cm90.$advr? and md.$cm90.$advr.$status?">
+					<set_value name="md.$cm90.$advui.$status" exact="md.$cm90.$advr.$status"/>
+				</do_if>
+				<do_if value="md.$cm90.$advui.$pick == 'escort' and md.$cm90.$escort? and md.$cm90.$escort.$status?">
+					<set_value name="md.$cm90.$advui.$status" exact="md.$cm90.$escort.$status"/>
+				</do_if>
+			<do_if value="md.$cm90.$micro? and md.$cm90.$micro.$active and md.$cm90.$micro.$status?"><set_value name="md.$cm90.$advui.$status" exact="md.$cm90.$micro.$status"/></do_if>
+			</actions>
+		</cue>
+
+		<cue name="Draw" instantiate="true" namespace="this">
+			<conditions><event_cue_signalled/></conditions>
+			<actions>
+				<signal_cue_instantly cue="Ensure_Ui"/>
+				<signal_cue_instantly cue="Fill_Status"/>
+				<signal_cue_instantly cue="md.cm90_adv_ui.Paint"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Pick" instantiate="true" namespace="this">
+			<conditions><event_cue_signalled/></conditions>
+			<actions>
+				<signal_cue_instantly cue="Ensure_Ui"/>
+				<set_value name="md.$cm90.$advui.$pick" exact="event.param.$echo"/>
+				<set_value name="md.$cm90.$advui.$label" exact="'Pirate Raid'"/>
+				<do_if value="event.param.$echo == 'test'"><set_value name="md.$cm90.$advui.$label" exact="'Test contact'"/></do_if>
+				<do_if value="event.param.$echo == 'xenon'"><set_value name="md.$cm90.$advui.$label" exact="'Xenon Incursion'"/></do_if>
+				<do_if value="event.param.$echo == 'khaak'"><set_value name="md.$cm90.$advui.$label" exact="'Khaak Swarm'"/></do_if>
+				<do_if value="event.param.$echo == 'terran'"><set_value name="md.$cm90.$advui.$label" exact="'Terran Strike Force'"/></do_if>
+				<do_if value="event.param.$echo == 'escort'"><set_value name="md.$cm90.$advui.$label" exact="'Episode 1: Escort the Signal'"/></do_if>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI adv pick=' + md.$cm90.$advui.$pick"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Refresh_Menu"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Start" instantiate="true" namespace="this">
+			<conditions><event_cue_signalled/></conditions>
+			<actions>
+				<signal_cue_instantly cue="Ensure_Ui"/>
+				<signal_cue_instantly cue="md.cm90_exp_microscenes.Stop"/>
+				<set_value name="$args" exact="table[$scen = md.$cm90.$advui.$pick, $dist = md.$cm90.$advui.$dist, $place = md.$cm90.$advui.$place, $xkm = md.$cm90.$advui.$xkm, $ykm = md.$cm90.$advui.$ykm, $zkm = md.$cm90.$advui.$zkm]"/>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI adv START click pick=' + md.$cm90.$advui.$pick + ' place=' + md.$cm90.$advui.$place"/>
+				<do_if value="md.$cm90.$advui.$pick == 'test'">
+					<set_value name="md.$cm90.$advui.$status" exact="'Starting test contact...'"/>
+					<signal_cue_instantly cue="md.cm90_exp_escort_signal.Abort"/>
+					<signal_cue_instantly cue="md.cm90_adv_logic.Test_Contact" param="$args"/>
+				</do_if>
+				<do_elseif value="md.$cm90.$advui.$pick == 'escort'">
+					<set_value name="md.$cm90.$advui.$status" exact="'Starting Episode 1...'"/>
+					<signal_cue_instantly cue="md.cm90_adv_logic.Abort"/>
+					<signal_cue_instantly cue="md.cm90_exp_escort_signal.Start" param="$args"/>
+				</do_elseif>
+				<do_else>
+					<set_value name="md.$cm90.$advui.$status" exact="'Preparing expedition...'"/>
+					<signal_cue_instantly cue="md.cm90_exp_escort_signal.Abort"/>
+					<signal_cue_instantly cue="md.cm90_adv_logic.Start" param="$args"/>
+				</do_else>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Refresh_Menu"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Act" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+					<signal_cue_instantly cue="Ensure_Ui"/><signal_cue_instantly cue="md.cm90_adv_logic.Abort"/><signal_cue_instantly cue="md.cm90_exp_microscenes.Stop"/><signal_cue_instantly cue="md.cm90_exp_escort_signal.Abort"/>
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI ACT START id=' + event.param.$echo + ' age=' + player.age + ' player=' + player.entity.position"/>
+					<do_if value="event.param.$echo == 'episode1'"><set_value name="md.$cm90.$advui.$status" exact="'Starting full Act 1: accept the native mission offer'"/><signal_cue_instantly cue="md.cm90_exp_escort_signal.Start"/></do_if>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Refresh_Menu"/>
+				</actions></cue>
+			<cue name="On_Scene" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+					<signal_cue_instantly cue="Ensure_Ui"/><signal_cue_instantly cue="md.cm90_adv_logic.Abort"/><signal_cue_instantly cue="md.cm90_exp_microscenes.Stop"/><signal_cue_instantly cue="md.cm90_exp_escort_signal.Abort"/>
+					<set_value name="$args" exact="table[$dist = md.$cm90.$advui.$dist, $place = md.$cm90.$advui.$place, $xkm = md.$cm90.$advui.$xkm, $ykm = md.$cm90.$advui.$ykm, $zkm = md.$cm90.$advui.$zkm]"/>
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI SCENE START id=' + event.param.$echo + ' age=' + player.age + ' place=' + $args.$place + ' dist=' + $args.$dist + ' xyz=' + $args.$xkm + ',' + $args.$ykm + ',' + $args.$zkm"/>
+					<do_if value="event.param.$echo == 'scene_escort_signal_1'"><set_value name="md.$cm90.$advui.$status" exact="'Starting Scene 1 directly before player...'"/><signal_cue_instantly cue="md.cm90_exp_escort_signal.Scene1_Test" param="$args"/></do_if>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Refresh_Menu"/>
+				</actions></cue>
+
+			<cue name="On_Micro" instantiate="true" namespace="this">
+			<conditions><event_cue_signalled/></conditions>
+			<actions>
+				<signal_cue_instantly cue="Ensure_Ui"/>
+				<signal_cue_instantly cue="md.cm90_adv_logic.Abort"/><signal_cue_instantly cue="md.cm90_exp_escort_signal.Abort"/>
+				<set_value name="$args" exact="table[$id = event.param.$echo, $dist = md.$cm90.$advui.$dist, $place = md.$cm90.$advui.$place, $xkm = md.$cm90.$advui.$xkm, $ykm = md.$cm90.$advui.$ykm, $zkm = md.$cm90.$advui.$zkm]"/>
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH UI MICRO START id=' + event.param.$echo + ' age=' + player.age + ' place=' + $args.$place + ' dist=' + $args.$dist + ' xyz=' + $args.$xkm + ',' + $args.$ykm + ',' + $args.$zkm"/>
+				<set_value name="md.$cm90.$advui.$status" exact="'Starting microscene: ' + event.param.$echo"/>
+				<signal_cue_instantly cue="md.cm90_exp_microscenes.Start" param="$args"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Refresh_Menu"/>
+			</actions>
+		</cue>
+		<cue name="On_Micro_Stop" instantiate="true" namespace="this">
+			<conditions><event_cue_signalled/></conditions>
+			<actions><signal_cue_instantly cue="md.cm90_exp_microscenes.Stop"/><signal_cue_instantly cue="Ensure_Ui"/><set_value name="md.$cm90.$advui.$status" exact="'Microscene stopped; its objects were removed'"/><signal_cue_instantly cue="md.Simple_Menu_API.Refresh_Menu"/></actions>
+		</cue>
+
+		<cue name="On_Dist" instantiate="true" namespace="this">
+			<conditions><event_cue_signalled/></conditions>
+			<actions>
+				<signal_cue_instantly cue="Ensure_Ui"/>
+				<set_value name="md.$cm90.$advui.$dist" exact="event.param.$echo"/>
+				<set_value name="md.$cm90.$advui.$zkm" exact="event.param.$echo"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Refresh_Menu"/>
+			</actions>
+		</cue>
+
+		<cue name="On_Place" instantiate="true" namespace="this">
+			<conditions><event_cue_signalled/></conditions>
+			<actions>
+				<signal_cue_instantly cue="Ensure_Ui"/>
+				<set_value name="md.$cm90.$advui.$place" exact="event.param.$echo"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Refresh_Menu"/>
+			</actions>
+		</cue>
+
+		<cue name="On_X" instantiate="true" namespace="this">
+			<conditions><event_cue_signalled/></conditions>
+			<actions><signal_cue_instantly cue="Ensure_Ui"/><set_value name="md.$cm90.$advui.$xkm" exact="event.param.$value"/><signal_cue_instantly cue="md.Simple_Menu_API.Refresh_Menu"/></actions>
+		</cue>
+		<cue name="On_Y" instantiate="true" namespace="this">
+			<conditions><event_cue_signalled/></conditions>
+			<actions><signal_cue_instantly cue="Ensure_Ui"/><set_value name="md.$cm90.$advui.$ykm" exact="event.param.$value"/><signal_cue_instantly cue="md.Simple_Menu_API.Refresh_Menu"/></actions>
+		</cue>
+		<cue name="On_Z" instantiate="true" namespace="this">
+			<conditions><event_cue_signalled/></conditions>
+			<actions><signal_cue_instantly cue="Ensure_Ui"/><set_value name="md.$cm90.$advui.$zkm" exact="event.param.$value"/><signal_cue_instantly cue="md.Simple_Menu_API.Refresh_Menu"/></actions>
+		</cue>
+
+		<cue name="On_Abort" instantiate="true" namespace="this">
+			<conditions><event_cue_signalled/></conditions>
+			<actions>
+				<signal_cue_instantly cue="md.cm90_adv_logic.Abort"/>
+				<signal_cue_instantly cue="md.cm90_exp_escort_signal.Abort"/>
+				<signal_cue_instantly cue="md.cm90_exp_microscenes.Stop"/>
+				<signal_cue_instantly cue="Ensure_Ui"/>
+				<set_value name="md.$cm90.$advui.$status" exact="'Waves stopped (spawned enemies remain)'"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Refresh_Menu"/>
+			</actions>
+		</cue>
+	</cues>
+</mdscript>

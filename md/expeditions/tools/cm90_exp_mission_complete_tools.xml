@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions mission completion tool v1.
+  include_actions ref="md.cm90_exp_mission_complete_tools.Complete"
+  Input: $exp_request = table[$missioncue, $type = 'completed', $reason]
+         $type is completed, failed or aborted.
+  Output: $exp_result = table[$tool, $version, $ok, $error, $missioncue]
+-->
+<mdscript name="cm90_exp_mission_complete_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Complete">
+      <actions>
+        <set_value name="$mx_req" exact="$exp_request"/>
+        <set_value name="$mx_error" exact="''"/>
+        <do_if value="not $mx_req.$type?"><set_value name="$mx_req.$type" exact="'completed'"/></do_if>
+        <do_if value="not $mx_req.$reason?"><set_value name="$mx_req.$reason" exact="''"/></do_if>
+        <set_value name="$mx_type" exact="$mx_req.$type"/>
+        <do_if value="not $mx_req.$missioncue?"><set_value name="$mx_error" exact="'mission_cue_missing'"/></do_if>
+        <do_elseif value="$mx_type != 'completed' and $mx_type != 'failed' and $mx_type != 'aborted'"><set_value name="$mx_error" exact="'mission_completion_type_invalid'"/></do_elseif>
+        <do_else>
+          <do_if value="$mx_type == 'completed'"><remove_mission cue="$mx_req.$missioncue" type="completed" reason="$mx_req.$reason"/></do_if>
+          <do_elseif value="$mx_type == 'failed'"><remove_mission cue="$mx_req.$missioncue" type="failed" reason="$mx_req.$reason"/></do_elseif>
+          <do_else><remove_mission cue="$mx_req.$missioncue" type="aborted" reason="$mx_req.$reason"/></do_else>
+        </do_else>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool mission.complete ok=' + ($mx_error == '') + ' error=' + $mx_error + ' cue=' + $mx_req.$missioncue + ' type=' + $mx_type"/>
+        <set_value name="$exp_result" exact="table[$tool = 'mission.complete', $version = 1, $ok = $mx_error == '', $error = $mx_error, $missioncue = $mx_req.$missioncue]"/>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

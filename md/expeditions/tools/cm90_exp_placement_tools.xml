@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions tool contract v1: placement normalization.
+  include_actions ref="md.cm90_exp_placement_tools.Normalize"
+  Input:  $exp_request = table[$place = 'ahead'|'abs', $xkm, $ykm, $zkm, $distancekm]
+  Output: $exp_result = table[$tool, $version, $ok, $error, $place, $xkm, $ykm, $zkm, $zone, $anchor]
+  ahead is relative to player.ship and always uses distancekm as Z; abs is relative to player.sector.
+-->
+<mdscript name="cm90_exp_placement_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+	<cues>
+		<library name="Normalize">
+			<actions>
+				<set_value name="$pl_req" exact="$exp_request"/>
+				<set_value name="$pl_place" exact="$pl_req.$place"/>
+				<do_if value="$pl_place != 'abs'"><set_value name="$pl_place" exact="'ahead'"/></do_if>
+				<set_value name="$pl_dist" exact="$pl_req.$distancekm"/>
+				<do_if value="not $pl_dist or not ($pl_dist gt 0)"><set_value name="$pl_dist" exact="15"/></do_if>
+				<set_value name="$pl_x" exact="$pl_req.$xkm"/><do_if value="not $pl_x?"><set_value name="$pl_x" exact="0"/></do_if>
+				<set_value name="$pl_y" exact="$pl_req.$ykm"/><do_if value="not $pl_y?"><set_value name="$pl_y" exact="0"/></do_if>
+				<set_value name="$pl_z" exact="$pl_req.$zkm"/><do_if value="not $pl_z?"><set_value name="$pl_z" exact="0"/></do_if>
+				<do_if value="$pl_place == 'ahead'"><set_value name="$pl_z" exact="$pl_dist"/></do_if>
+				<set_value name="$pl_anchor" exact="player.ship"/>
+				<do_if value="$pl_place == 'abs'"><set_value name="$pl_anchor" exact="player.sector"/></do_if>
+				<set_value name="$pl_error" exact="''"/>
+				<do_if value="not player.zone?"><set_value name="$pl_error" exact="'player_zone_unavailable'"/></do_if>
+				<do_elseif value="not $pl_anchor?"><set_value name="$pl_error" exact="'placement_anchor_unavailable'"/></do_elseif>
+				<set_value name="$exp_result" exact="table[$tool = 'placement.normalize', $version = 1, $ok = $pl_error == '', $error = $pl_error, $place = $pl_place, $xkm = $pl_x, $ykm = $pl_y, $zkm = $pl_z, $zone = player.zone, $anchor = $pl_anchor, $distancekm = $pl_dist]"/>
+			</actions>
+		</library>
+	</cues>
+</mdscript>

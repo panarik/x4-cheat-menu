@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="cm90_microscene_kade_withdrawal" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <!-- Kade withdrawal: terran group departs to 225+ km (travel allowed on departure leg) and is physically removed once >=200 km (or 90s safety cap). Xenons stay and attack player ship. -->
+  <cues>
+    <library name="Withdraw"><actions>
+      <set_value name="$kw_req" exact="$ms_request"/>
+      <do_if value="$kw_req.$leader == null">
+        <set_value name="$ms_result" exact="table[$ok = false, $error = 'withdraw_leader_missing']"/>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO kade.Withdraw failed error=withdraw_leader_missing age=' + player.age"/>
+      </do_if>
+      <do_elseif value="not $kw_req.$leader.exists">
+        <set_value name="$ms_result" exact="table[$ok = false, $error = 'withdraw_leader_missing']"/>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO kade.Withdraw failed error=withdraw_leader_missing age=' + player.age"/>
+      </do_elseif>
+      <do_else>
+        <set_value name="$kw_destpos" exact="table[$x = $kw_req.$leader.position.x + 225km, $y = $kw_req.$leader.position.y + 40km, $z = $kw_req.$leader.position.z - 20km]"/>
+        <set_value name="$exp_request" exact="table[$space = $kw_req.$leader.sector, $x = $kw_destpos.$x, $y = $kw_destpos.$y, $z = $kw_destpos.$z]"/><include_actions ref="md.cm90_exp_position_tools.Create"/>
+        <set_value name="$kw_dest" exact="$exp_result.$position"/>
+        <set_value name="$kw_list" exact="[$kw_req.$leader]"/>
+        <do_if value="$kw_req.$ships?"><do_if value="$kw_req.$ships != null"><do_if value="$kw_req.$ships.count gt 0"><set_value name="$kw_list" exact="$kw_req.$ships"/></do_if></do_if></do_if>
+        <set_value name="$exp_request" exact="table[$ships = $kw_list]"/><include_actions ref="md.cm90_exp_release_station_tools.Release"/>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO kade.Withdraw begin terrcount=' + $kw_list.count + ' dest=' + $kw_dest + ' playerdistm=' + player.entity.distanceto.{$kw_req.$leader} + ' age=' + player.age"/>
+        <do_for_each name="$kw_s" in="$kw_list">
+          <do_if value="$kw_s != null">
+            <set_value name="$exp_request" exact="table[$ship = $kw_s, $sector = $kw_s.sector, $position = $kw_dest, $noboost = false, $precise = false]"/><include_actions ref="md.cm90_exp_move_tools.Move"/>
+            <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO kade.Withdraw move issued ship=' + $kw_s + ' ok=' + $exp_result.$ok + ' order=' + $exp_result.$order + ' age=' + player.age"/>
+          </do_if>
+        </do_for_each>
+        <set_value name="$ms_result" exact="table[$ok = true, $error = '', $dest = $kw_dest]"/>
+      </do_else>
+    </actions></library>
+
+    <cue name="Start" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <signal_cue_instantly cue="Stop"/>
+      <set_value name="$kw_run" exact="1"/><do_if value="md.$cm90.$micro.$kadeseq != null"><set_value name="$kw_run" exact="md.$cm90.$micro.$kadeseq + 1"/></do_if><set_value name="md.$cm90.$micro.$kadeseq" exact="$kw_run"/>
+      <!-- move=false is mandatory: shared Spawn must not put Xenons on Follow leader of the departing Terran group. -->
+      <set_value name="$ms_request" exact="table[$place = event.param.$place, $distancekm = event.param.$dist, $xkm = event.param.$xkm, $ykm = event.param.$ykm, $zkm = event.param.$zkm, $move = false, $holdstation = false]"/><include_actions ref="md.cm90_microscene_terran_and_xenon_together.Spawn"/>
+      <set_value name="md.$cm90.$micro.$withdrawal" exact="table[$active = $ms_result.$ok, $runid = $kw_run, $formation = $ms_result, $ships = $ms_result.$ships, $terr = $ms_result.$terran, $xen = $ms_result.$xenon, $removed = false, $startage = player.age]"/>
+      <do_if value="$ms_result.$ok">
+        <set_value name="$ms_request" exact="table[$leader = $ms_result.$echo1, $ships = $ms_result.$terran]"/><include_actions ref="Withdraw"/>
+        <!-- Disarm xenon group from local ceasefire, then give explicit Attack on player.ship. -->
+        <set_value name="$exp_request" exact="table[$ships = $ms_result.$xenon]"/><include_actions ref="md.cm90_exp_ceasefire_disarm_tools.Disarm"/>
+        <do_for_each name="$kx" in="$ms_result.$xenon">
+          <do_if value="$kx != null"><do_if value="$kx.exists">
+            <set_value name="$exp_request" exact="table[$ship = $kx, $faction = faction.xenon, $target = player.ship, $level = 0.7]"/><include_actions ref="md.cm90_exp_hostile_tools.PrepareHostile"/>
+            <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO kade xenon attacker=' + $kx + ' target=player.ship ok=' + $exp_result.$ok + ' ordered=' + $exp_result.$attack_ordered + ' equipped=' + $exp_result.$equipped + ' distm=' + $kx.distanceto.{player.ship} + ' age=' + player.age"/>
+          </do_if></do_if>
+        </do_for_each>
+        <set_value name="md.$cm90.$micro.$status" exact="'Kade withdrawal: Echo group leaving 225+ km (removed at 200 km); 3 Xenons attacking player'"/>
+        <signal_cue_instantly cue="Schedule_Watch" param="$kw_run"/>
+      </do_if>
+      <do_else><set_value name="md.$cm90.$micro.$active" exact="false"/><set_value name="md.$cm90.$micro.$status" exact="'Withdrawal setup failed: ' + $ms_result.$error"/></do_else>
+    </actions></cue>
+
+    <cue name="Schedule_Watch" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><delay exact="2s"/><actions>
+      <do_if value="md.$cm90.$micro.$withdrawal != null"><do_if value="md.$cm90.$micro.$withdrawal.$active and not md.$cm90.$micro.$withdrawal.$removed and md.$cm90.$micro.$withdrawal.$runid == event.param">
+        <signal_cue_instantly cue="Watch" param="event.param"/>
+      </do_if></do_if>
+    </actions></cue>
+
+    <cue name="Watch" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <do_if value="md.$cm90.$micro.$withdrawal != null"><do_if value="md.$cm90.$micro.$withdrawal.$active and not md.$cm90.$micro.$withdrawal.$removed and md.$cm90.$micro.$withdrawal.$runid == event.param">
+        <set_value name="$wt_leader" exact="md.$cm90.$micro.$withdrawal.$formation.$echo1"/>
+        <set_value name="$wt_dist" exact="if $wt_leader != null and $wt_leader.exists then player.entity.distanceto.{$wt_leader} else 999999km"/>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO kade Watch run=' + event.param + ' leaderdistm=' + $wt_dist + ' leaderexists=' + $wt_leader.exists + ' removed=' + md.$cm90.$micro.$withdrawal.$removed + ' age=' + player.age"/>
+        <do_if value="$wt_dist ge 200km or player.age - md.$cm90.$micro.$withdrawal.$startage gt 90s">
+          <set_value name="$wt_terr" exact="md.$cm90.$micro.$withdrawal.$terr"/>
+          <set_value name="$wt_reason" exact="if $wt_dist ge 200km then 'range_200km' else 'safety_timeout_90s'"/>
+          <set_value name="md.$cm90.$micro.$withdrawal.$removed" exact="true"/>
+          <!-- Track only surviving xenon ships after terrans are despawned. -->
+          <set_value name="md.$cm90.$micro.$withdrawal.$ships" exact="md.$cm90.$micro.$withdrawal.$xen"/>
+          <set_value name="$exp_request" exact="table[$objects = $wt_terr]"/><include_actions ref="md.cm90_exp_object_remove_tools.Remove"/>
+          <set_value name="md.$cm90.$micro.$status" exact="'Kade withdrawal complete: Echo group removed (' + $wt_reason + '); 3 Xenons engaging player'"/>
+          <show_notification text="'Kade withdrawal: Echo ships removed from sector (' + $wt_reason + ').'" timeout="8s" priority="8"/>
+          <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO kade terran PHYSICALLY REMOVED reason=' + $wt_reason + ' removedcount=' + $exp_result.$count + ' finaldistm=' + $wt_dist + ' age=' + player.age"/>
+        </do_if>
+        <do_else><signal_cue_instantly cue="Schedule_Watch" param="event.param"/></do_else>
+      </do_if></do_if>
+    </actions></cue>
+
+    <cue name="Stop" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <do_if value="md.$cm90.$micro.$withdrawal != null">
+        <!-- Detach global pointer first and mutate only local table copy. -->
+        <set_value name="$kw_st" exact="md.$cm90.$micro.$withdrawal"/>
+        <set_value name="md.$cm90.$micro.$withdrawal" exact="null"/>
+        <set_value name="$kw_st.$active" exact="false"/>
+        <set_value name="$exp_request" exact="table[$ships = $kw_st.$formation.$ships]"/><include_actions ref="md.cm90_exp_ceasefire_disarm_tools.Disarm"/>
+        <set_value name="$ms_request" exact="table[$formation = $kw_st.$formation]"/><include_actions ref="md.cm90_microscene_terran_and_xenon_together.RestoreCeasefire"/>
+        <set_value name="$exp_request" exact="table[$objects = $kw_st.$formation.$ships]"/><include_actions ref="md.cm90_exp_object_remove_tools.Remove"/>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO kade Stop cleanup removed=' + $exp_result.$count + ' age=' + player.age"/>
+      </do_if>
+    </actions></cue>
+  </cues>
+</mdscript>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vanilla MoveGeneric wrapper used for observation movement and withdrawals. -->
+<mdscript name="cm90_exp_move_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues><library name="Move"><actions>
+    <set_value name="$mv_req" exact="$exp_request"/><set_value name="$mv_order" exact="null"/><set_value name="$mv_error" exact="''"/>
+    <do_if value="not $mv_req.$ship? or not $mv_req.$ship.exists"><set_value name="$mv_error" exact="'ship_unavailable'"/></do_if>
+    <do_elseif value="not $mv_req.$sector? or not $mv_req.$position?"><set_value name="$mv_error" exact="'destination_required'"/></do_elseif>
+    <do_else><set_value name="$mv_noboost" exact="true"/><do_if value="$mv_req.$noboost?"><do_if value="$mv_req.$noboost != null"><set_value name="$mv_noboost" exact="$mv_req.$noboost"/></do_if></do_if><set_value name="$mv_precise" exact="true"/><do_if value="$mv_req.$precise?"><do_if value="$mv_req.$precise != null"><set_value name="$mv_precise" exact="$mv_req.$precise"/></do_if></do_if><set_value name="$mv_highways" exact="false"/><do_if value="$mv_req.$uselocalhighways?"><do_if value="$mv_req.$uselocalhighways != null"><set_value name="$mv_highways" exact="$mv_req.$uselocalhighways"/></do_if></do_if><cancel_all_orders object="$mv_req.$ship"/><create_order name="$mv_order" object="$mv_req.$ship" id="'MoveGeneric'" default="true">
+      <param name="destination" value="$mv_req.$sector"/><param name="position" value="$mv_req.$position"/><param name="pursuetargets" value="false"/>
+      <param name="noboost" value="$mv_noboost"/><param name="precise" value="$mv_precise"/><param name="uselocalhighways" value="$mv_highways"/>
+    </create_order></do_else>
+    <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool ship.move ok=' + ($mv_error == '') + ' ship=' + $mv_req.$ship + ' from=' + (if $mv_req.$ship? and $mv_req.$ship.exists then $mv_req.$ship.position else null) + ' destination=' + $mv_req.$position + ' sector=' + $mv_req.$sector + ' order=' + $mv_order"/>
+    <set_value name="$exp_result" exact="table[$tool = 'ship.move', $version = 1, $ok = $mv_error == '', $error = $mv_error, $ship = $mv_req.$ship, $order = $mv_order]"/>
+  </actions></library></cues>
+</mdscript>

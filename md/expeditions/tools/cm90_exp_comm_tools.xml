@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions tool: captain face window with an English subtitle. Contract v2.
+  One public operation per file: md.cm90_exp_comm_tools.Face (synchronous include_actions).
+  Input $exp_request = table[$actor, $pilot, $line = 1, $caption = 'Fleet Commander', $page = 359500]
+  ($actor takes priority over $pilot so a dedicated named cue actor can represent a captain.)
+  Lifecycle: detaches and closes any previous monitor window, opens one ShowNPCFace,
+  speaks once after a 1s ready settle, stops cutscene on event_speak_finished (or duration+6s safety cap); returns $duration/$holdtime computed from subtitle length.
+  Output $exp_result = table[$tool, $version = 2, $ok, $error, $cutsceneid, $runid]
+-->
+<mdscript name="cm90_exp_comm_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+	<cues>
+<cue name="Init_Globals" instantiate="true"><actions>
+		<do_if value="not md.$cm90?"><set_value name="md.$cm90" exact="table[$init = true]"/></do_if>
+		<do_if value="not md.$cm90.$face?"><set_value name="md.$cm90.$face" exact="null"/></do_if>
+		<do_if value="not md.$cm90.$faceseq?"><set_value name="md.$cm90.$faceseq" exact="0"/></do_if>
+	</actions></cue>
+		<library name="Face">
+			<actions>
+				<set_value name="$cm_req" exact="$exp_request"/>
+				<set_value name="$cm_actor" exact="null"/><do_if value="$cm_req.$actor?"><do_if value="$cm_req.$actor != null"><set_value name="$cm_actor" exact="$cm_req.$actor"/></do_if></do_if><do_if value="$cm_actor == null"><do_if value="$cm_req.$pilot?"><set_value name="$cm_actor" exact="$cm_req.$pilot"/></do_if></do_if>
+				<set_value name="$cm_line" exact="if $cm_req.$line? then $cm_req.$line else 1"/>
+				<set_value name="$cm_caption" exact="if $cm_req.$caption? then $cm_req.$caption else 'Fleet Commander'"/>
+				<set_value name="$cm_page" exact="359500"/><do_if value="$cm_req.$page?"><set_value name="$cm_page" exact="$cm_req.$page"/></do_if>
+				<set_value name="$cm_chars" exact="120"/>
+				<do_if value="$cm_page == 359501 and $cm_line == 1"><set_value name="$cm_chars" exact="87"/></do_if>
+				<do_elseif value="$cm_page == 359501 and $cm_line == 2"><set_value name="$cm_chars" exact="66"/></do_elseif>
+				<do_elseif value="$cm_page == 359501 and $cm_line == 3"><set_value name="$cm_chars" exact="86"/></do_elseif>
+				<do_elseif value="$cm_page == 359501 and $cm_line == 4"><set_value name="$cm_chars" exact="86"/></do_elseif>
+				<do_elseif value="$cm_page == 359501 and $cm_line == 5"><set_value name="$cm_chars" exact="64"/></do_elseif>
+				<do_elseif value="$cm_page == 359501 and $cm_line == 6"><set_value name="$cm_chars" exact="34"/></do_elseif>
+				<do_elseif value="$cm_page == 359501 and $cm_line == 7"><set_value name="$cm_chars" exact="60"/></do_elseif>
+				<do_elseif value="$cm_page == 359501 and $cm_line == 8"><set_value name="$cm_chars" exact="118"/></do_elseif>
+				<do_elseif value="$cm_page == 359501 and $cm_line == 9"><set_value name="$cm_chars" exact="161"/></do_elseif>
+				<do_elseif value="$cm_page == 359501 and $cm_line == 10"><set_value name="$cm_chars" exact="114"/></do_elseif>
+				<do_elseif value="$cm_page == 359501 and $cm_line == 11"><set_value name="$cm_chars" exact="141"/></do_elseif>
+				<do_elseif value="$cm_page == 359501 and $cm_line == 12"><set_value name="$cm_chars" exact="133"/></do_elseif>
+				<do_elseif value="$cm_page == 359501 and $cm_line == 13"><set_value name="$cm_chars" exact="176"/></do_elseif>
+				<do_elseif value="$cm_page == 359501 and $cm_line == 14"><set_value name="$cm_chars" exact="117"/></do_elseif>
+				<do_elseif value="$cm_page == 359501 and $cm_line == 15"><set_value name="$cm_chars" exact="123"/></do_elseif>
+				<do_elseif value="$cm_page == 359501 and $cm_line == 16"><set_value name="$cm_chars" exact="158"/></do_elseif>
+				<do_if value="$cm_req.$chars?"><do_if value="$cm_req.$chars != null"><set_value name="$cm_chars" exact="$cm_req.$chars"/></do_if></do_if>
+				<set_value name="$cm_secs" exact="if $cm_chars * 0.078 + 2.5 gt 8 then $cm_chars * 0.078 + 2.5 else 8"/><set_value name="$cm_dur" exact="$cm_secs * 1s"/>
+				<set_value name="$cm_ccid" exact="null"/>
+				<set_value name="$cm_error" exact="''"/><set_value name="$cm_newseq" exact="1"/>
+				<do_if value="md.$cm90.$faceseq?"><set_value name="$cm_newseq" exact="md.$cm90.$faceseq + 1"/></do_if>
+				<set_value name="md.$cm90.$faceseq" exact="$cm_newseq"/>
+				<do_if value="$cm_actor == null"><set_value name="$cm_error" exact="'pilot_unavailable'"/></do_if>
+				<do_elseif value="not $cm_actor.exists"><set_value name="$cm_error" exact="'pilot_unavailable'"/></do_elseif>
+				<do_else>
+					<!-- Read previous window handles into locals, detach global state first, then close old handles. -->
+					<set_value name="$cm_oldid" exact="null"/><set_value name="$cm_oldactor" exact="null"/>
+					<do_if value="md.$cm90.$face?"><set_value name="$cm_oldid" exact="md.$cm90.$face.$cutsceneid"/><set_value name="$cm_oldactor" exact="md.$cm90.$face.$actor"/></do_if>
+					<set_value name="md.$cm90.$face" exact="null"/>
+					<do_if value="$cm_oldid != null">
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool comm.face replacing previous window cutscene=' + $cm_oldid + ' newrun=' + $cm_newseq + ' age=' + player.age"/>
+						<stop_cutscene cutscene="$cm_oldid"/>
+					</do_if>
+					<do_if value="$cm_oldactor != null and $cm_oldactor != $cm_actor"><interrupt_speak actor="$cm_oldactor" priority="99"/></do_if>
+					<play_cutscene result="$cm_ccid" key="'ShowNPCFace'" targetmonitor="true" timeout="32s" caption="$cm_caption" sound="'notification_conversationstart'"><param name="npcref" object="$cm_actor"/></play_cutscene>
+					<set_value name="md.$cm90.$face" exact="table[$runid = $cm_newseq, $phase = 'opening', $speakqueued = false, $actor = $cm_actor, $page = $cm_page, $line = $cm_line, $duration = $cm_dur, $cutsceneid = $cm_ccid, $openedage = player.age, $spokenage = 0, $speakdone = false]"/>
+				</do_else>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool comm.face v2 open ok=' + ($cm_error == '') + ' error=' + $cm_error + ' actor=' + $cm_actor + ' exists=' + (if $cm_actor != null then $cm_actor.exists else false) + ' page=' + $cm_page + ' line=' + $cm_line + ' chars=' + $cm_chars + ' dur=' + $cm_dur + ' cutscene=' + $cm_ccid + ' age=' + player.age"/>
+				<set_value name="$exp_result" exact="table[$tool = 'comm.face', $version = 2, $ok = $cm_error == '', $error = $cm_error, $cutsceneid = $cm_ccid, $runid = $cm_newseq, $duration = $cm_dur, $holdtime = $cm_dur + 1s]"/>
+			</actions>
+		</library>
+
+		<!-- Single persistent poller issues speak once the window has had 1s to become ready. -->
+		<cue name="Pump_Speak" instantiate="true" namespace="this" checkinterval="0.25s">
+			<conditions><check_value value="md.$cm90.$face?"/></conditions>
+			<actions>
+				<do_if value="md.$cm90.$face != null"><do_if value="md.$cm90.$face.$phase == 'opening' and not md.$cm90.$face.$speakqueued">
+					<set_value name="md.$cm90.$face.$speakqueued" exact="true"/>
+					<signal_cue_instantly cue="Scheduled_Speak" param="md.$cm90.$face.$runid"/>
+				</do_if></do_if>
+			</actions>
+		</cue>
+
+		<cue name="Scheduled_Speak" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><delay exact="1s"/><actions>
+			<do_if value="md.$cm90.$face != null"><do_if value="md.$cm90.$face.$runid == event.param and md.$cm90.$face.$phase == 'opening'">
+				<set_value name="$sp_run" exact="md.$cm90.$face.$runid"/><set_value name="$sp_actor" exact="md.$cm90.$face.$actor"/><set_value name="$cm_page" exact="md.$cm90.$face.$page"/><set_value name="$sp_line" exact="md.$cm90.$face.$line"/><set_value name="$sp_cut" exact="md.$cm90.$face.$cutsceneid"/>
+				<set_value name="md.$cm90.$face.$phase" exact="'speaking'"/><set_value name="md.$cm90.$face.$spokenage" exact="player.age"/>
+				<speak actor="$sp_actor" page="$cm_page" line="$sp_line" recipient="player.entity" priority="80" caninterrupt="true"/>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool comm.face v2 speak issued run=' + $sp_run + ' line=' + $sp_line + ' cutscene=' + $sp_cut + ' age=' + player.age"/>
+			</do_if></do_if>
+		</actions></cue>
+
+		<!-- Closes window on speech completion or after a 14s safety cap; never leaves a stuck comm overlay. -->
+		<cue name="Close_Check" instantiate="true" namespace="this" checkinterval="0.25s">
+			<conditions><check_value value="md.$cm90.$face?"/></conditions>
+			<actions>
+				<do_if value="md.$cm90.$face != null">
+					<do_if value="md.$cm90.$face.$phase == 'speaking'">
+						<do_if value="md.$cm90.$face.$speakdone or (player.age - md.$cm90.$face.$spokenage gt md.$cm90.$face.$duration + 6s)">
+							<set_value name="$cc_cause" exact="if md.$cm90.$face.$speakdone then 'speak_finished' else 'timeout'"/>
+							<set_value name="$cc_id" exact="md.$cm90.$face.$cutsceneid"/>
+							<set_value name="$cc_run" exact="md.$cm90.$face.$runid"/>
+							<set_value name="md.$cm90.$face" exact="null"/>
+							<do_if value="$cc_id != null"><stop_cutscene cutscene="$cc_id"/></do_if>
+							<play_sound sound="'comm_incoming_off'" type="ui"/>
+							<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool comm.face v2 close cause=' + $cc_cause + ' run=' + $cc_run + ' cutscene=' + $cc_id + ' age=' + player.age"/>
+						</do_if>
+					</do_if>
+				</do_if>
+			</actions>
+		</cue>
+
+		<cue name="On_Speak_Done" instantiate="true" namespace="this">
+			<conditions><event_speak_finished/></conditions>
+			<actions>
+				<do_if value="md.$cm90.$face != null"><do_if value="md.$cm90.$face.$phase == 'speaking'">
+					<!-- Engine passes page=event.param, line=event.param2. Ignore late events from a replaced previous window. -->
+					<do_if value="event.param == md.$cm90.$face.$page and event.param2 == md.$cm90.$face.$line and player.age - md.$cm90.$face.$spokenage gt 0.5">
+						<set_value name="$od_run" exact="md.$cm90.$face.$runid"/>
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool comm.face speak_finished event param3=' + event.param3 + ' run=' + $od_run + ' line=' + event.param2 + ' age=' + player.age"/>
+						<do_if value="event.param3 == 0 or (event.param3 == 1 and player.age - md.$cm90.$face.$spokenage gt 1.5)"><set_value name="md.$cm90.$face.$speakdone" exact="true"/></do_if>
+					</do_if>
+				</do_if></do_if>
+			</actions>
+		</cue>
+
+		<cue name="On_Window_Stopped" instantiate="true" namespace="this">
+			<conditions><event_cutscene_stopped/></conditions>
+			<actions>
+				<do_if value="md.$cm90.$face != null">
+					<do_if value="md.$cm90.$face.$cutsceneid != null and event.param2 == md.$cm90.$face.$cutsceneid">
+						<set_value name="$cw_run" exact="md.$cm90.$face.$runid"/>
+						<set_value name="md.$cm90.$face" exact="null"/>
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool comm.face window stopped externally run=' + $cw_run + ' age=' + player.age"/>
+					</do_if>
+				</do_if>
+			</actions>
+		</cue>
+	</cues>
+</mdscript>

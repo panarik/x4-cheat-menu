@@ -48,8 +48,8 @@
 				<do_if value="not $n">
 					<set_value name="$n" exact="event.param"/>
 				</do_if>
-				<do_if value="md.$cm90.$fitmode != 'preset'">
-					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit kit_ready ignored mode=' + @md.$cm90.$fitmode"/>
+				<do_if value="md.$cm90.$shipui.$fitmode != 'preset'">
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit kit_ready ignored mode=' + @md.$cm90.$shipui.$fitmode"/>
 				</do_if>
 				<do_else>
 					<set_value name="$ship" exact="null"/>
@@ -61,7 +61,7 @@
 						<remove_from_list name="md.$cm90.$presetqueue" exact="$row"/>
 						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit queue ship=' + $ship + ' left=' + @md.$cm90.$presetqueue.count + ' queue=preset'"/>
 					</do_if>
-					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit kit_ready n=' + $n + ' wares=' + @md.$cm90.$presetwares.count + ' ship=' + $ship + ' mode=' + @md.$cm90.$fitmode + ' loadout=' + @md.$cm90.$loadoutid"/>
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit kit_ready n=' + $n + ' wares=' + @md.$cm90.$presetwares.count + ' ship=' + $ship + ' mode=' + @md.$cm90.$shipui.$fitmode + ' loadout=' + @md.$cm90.$shipui.$loadoutid"/>
 					<set_value name="$applied" exact="false"/>
 					<do_if value="not @$ship.exists">
 						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit queue miss queue=preset reason=empty'"/>
@@ -70,16 +70,16 @@
 						<do_if value="not $macro">
 							<set_value name="$macro" exact="@$ship.macro"/>
 						</do_if>
-						<do_if value="md.$cm90.$loadoutid">
-							<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit get_loadout start id=' + md.$cm90.$loadoutid + ' macro=' + @$macro.id"/>
-							<get_loadout result="$lo" loadout="md.$cm90.$loadoutid" macro="$macro"/>
+						<do_if value="md.$cm90.$shipui.$loadoutid">
+							<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit get_loadout start id=' + md.$cm90.$shipui.$loadoutid + ' macro=' + @$macro.id"/>
+							<get_loadout result="$lo" loadout="md.$cm90.$shipui.$loadoutid" macro="$macro"/>
 							<do_if value="$lo?">
 								<apply_loadout object="$ship" loadout="$lo"/>
 								<set_value name="$applied" exact="true"/>
-								<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit get_loadout applied id=' + md.$cm90.$loadoutid + ' macro=' + @$macro.id + ' ship=' + $ship"/>
+								<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit get_loadout applied id=' + md.$cm90.$shipui.$loadoutid + ' macro=' + @$macro.id + ' ship=' + $ship"/>
 							</do_if>
 							<do_else>
-								<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit get_loadout empty id=' + md.$cm90.$loadoutid + ' fallback=wares'"/>
+								<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit get_loadout empty id=' + md.$cm90.$shipui.$loadoutid + ' fallback=wares'"/>
 							</do_else>
 						</do_if>
 						<do_if value="not $applied and @md.$cm90.$presetwares.count gt 0">
@@ -97,6 +97,8 @@
 						<do_elseif value="not $applied">
 							<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Fit apply skip: no loadout mode=preset'"/>
 						</do_elseif>
+						<raise_lua_event name="'CheatMenu90.Mods'" param="$ship"/>
+						<signal_cue_instantly cue="md.cm90_ship_logic.On_Cargo" param="$ship"/>
 						<raise_lua_event name="'CheatMenu90.FitVerify'" param="$ship"/>
 					</do_else>
 				</do_else>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions mission offer removal tool v1.
+  include_actions ref="md.cm90_exp_mission_offer_remove_tools.Remove"
+  Input: $exp_request = table[$missioncue]
+  Output: $exp_result = table[$tool, $version, $ok, $error, $missioncue]
+-->
+<mdscript name="cm90_exp_mission_offer_remove_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Remove">
+      <actions>
+        <set_value name="$or_req" exact="$exp_request"/>
+        <set_value name="$or_error" exact="''"/>
+        <do_if value="not $or_req.$missioncue?"><set_value name="$or_error" exact="'mission_cue_missing'"/></do_if>
+        <do_else><remove_offer cue="$or_req.$missioncue"/></do_else>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool mission.offer.remove ok=' + ($or_error == '') + ' error=' + $or_error + ' cue=' + $or_req.$missioncue"/>
+        <set_value name="$exp_result" exact="table[$tool = 'mission.offer.remove', $version = 1, $ok = $or_error == '', $error = $or_error, $missioncue = $or_req.$missioncue]"/>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

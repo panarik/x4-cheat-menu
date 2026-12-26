@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Non-mutating object tracker. Logs planned tag plus live position/order/hull/distance. -->
+<mdscript name="cm90_exp_track_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues><library name="Snapshot"><actions>
+    <set_value name="$tr_req" exact="$exp_request"/><set_value name="$tr_count" exact="0"/>
+    <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool track.snapshot begin tag=' + $tr_req.$tag + ' age=' + player.age + ' player=' + player.entity.position + ' count=' + (if $tr_req.$objects? then $tr_req.$objects.count else 0)"/>
+    <do_if value="$tr_req.$objects?"><do_for_each name="$tr_object" in="$tr_req.$objects">
+      <do_if value="$tr_object? and $tr_object.exists">
+        <set_value name="$tr_count" operation="add"/><set_value name="$tr_order" exact="'none'"/><do_if value="$tr_object.order?"><set_value name="$tr_order" exact="$tr_object.order.id"/></do_if>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool track.object tag=' + $tr_req.$tag + ' age=' + player.age + ' object=' + $tr_object + ' name=' + $tr_object.knownname + ' sector=' + $tr_object.sector + ' pos=' + $tr_object.position + ' order=' + $tr_order + ' hull=' + $tr_object.hullpercentage + ' playerdist=' + player.entity.distanceto.{$tr_object}"/>
+      </do_if><do_else><signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool track.object tag=' + $tr_req.$tag + ' age=' + player.age + ' missing_or_destroyed object=' + $tr_object"/></do_else>
+    </do_for_each></do_if>
+    <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool track.snapshot end tag=' + $tr_req.$tag + ' live=' + $tr_count"/>
+    <set_value name="$exp_result" exact="table[$tool = 'track.snapshot', $version = 1, $ok = true, $error = '', $count = $tr_count]"/>
+  </actions></library></cues>
+</mdscript>

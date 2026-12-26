@@ -431,6 +431,13 @@ local function compatible_group(id, shipmacro, spec, path, group, cand)
   return ok and yes
 end
 
+local function ammo_compatible(weaponmacro, ammomacro)
+  local ok, yes = pcall(function()
+    return C.IsAmmoMacroCompatible(weaponmacro, ammomacro)
+  end)
+  return ok and yes
+end
+
 local function ware_macro(wareid)
   if GetWareData then
     local ok, m = pcall(GetWareData, wareid, "component")
@@ -450,6 +457,44 @@ end
 
 local function ware_mk(wareid)
   return _G.CM90FitRule.ware_mk(wareid)
+end
+
+-- Ware price is the only quality signal the engine reports per module.
+local function ware_price(wareid)
+  if GetWareData then
+    local ok, v = pcall(GetWareData, wareid, "maxprice")
+    if ok and tonumber(v) and tonumber(v) > 0 then
+      return tonumber(v)
+    end
+    ok, v = pcall(GetWareData, wareid, "minprice")
+    if ok and tonumber(v) and tonumber(v) > 0 then
+      return tonumber(v)
+    end
+  end
+  return 0
+end
+
+-- The macro carries its own mk (used by the game UI). Modded macros
+-- without mk fall back to the _mkN suffix of the ware id.
+local function macro_mk(macro, wareid)
+  if GetMacroData and macro and macro ~= "" then
+    local ok, v = pcall(GetMacroData, macro, "mk")
+    if ok and tonumber(v) then
+      return tonumber(v)
+    end
+  end
+  return ware_mk(wareid)
+end
+
+-- Price of an installed macro: macro -> ware -> ware price.
+local function macro_price(macro)
+  if GetMacroData and macro and macro ~= "" then
+    local ok, ware = pcall(GetMacroData, macro, "ware")
+    if ok and ware and ware ~= "" then
+      return ware_price(ware)
+    end
+  end
+  return 0
 end
 
 local function list_wares(tags)
@@ -559,17 +604,22 @@ local function snapshot(id, shipmacro, label)
   return filled, empty
 end
 
-local function candidate_rows(id, shipmacro, spec, slot, path, group, wares)
+local function candidate_rows(id, shipmacro, spec, slot, path, group, wares, missile_kind, mode)
   local rows = {}
   for i = 1, #wares do
     local cand = ware_macro(wares[i])
     if cand and cand ~= "" then
-      rows[#rows + 1] = {
+      local row = {
         macro = cand,
-        mk = ware_mk(wares[i]),
+        mk = macro_mk(cand, wares[i]),
+        price = ware_price(wares[i]),
         slotok = compatible_slot(id, shipmacro, spec, slot, cand),
         groupok = compatible_group(id, shipmacro, spec, path, group, cand),
       }
+      if missile_kind then
+        row.missile = missile_kind(cand)
+      end
+      rows[#rows + 1] = row
     end
   end
   return rows
@@ -593,49 +643,114 @@ local function slot_key(spec, slot)
   return spec.name .. ":" .. tostring(slot)
 end
 
-local function collect_found_picks(id, shipmacro)
-  log_md("HIGH Fit pretenders start")
+local function collect_found_picks(id, shipmacro, mode)
+  mode = mode or "compat"
+  log_md("HIGH Fit pretenders start mode=" .. mode)
+  local missile_kind = nil
+  if mode == "guns" or mode == "missiles" then
+    local missilemacros = {}
+    local missiles = list_wares("missile")
+    for i = 1, #missiles do
+      local cand = ware_macro(missiles[i])
+      if cand ~= "" then
+        missilemacros[#missilemacros + 1] = cand
+      end
+    end
+    local cache = {}
+    missile_kind = function(weaponmacro)
+      if cache[weaponmacro] == nil then
+        cache[weaponmacro] = _G.CM90FitRule.is_missile_weapon(
+          weaponmacro, missilemacros, ammo_compatible)
+      end
+      return cache[weaponmacro]
+    end
+  end
   local slots = {}
   for t = 1, #SLOT_TYPES do
     local spec = SLOT_TYPES[t]
+    local armament = spec.name == "weapon" or spec.name == "turret"
     local wares = list_wares(spec.tags)
     local n = num_slots(id, shipmacro, spec)
     for slot = 1, n do
       local cur = current_macro(id, spec, slot)
       local path, group = slot_group(id, shipmacro, spec, slot)
-      local candidates = {}
-      if cur == "" then
-        candidates = candidate_rows(id, shipmacro, spec, slot, path, group, wares)
-        local pick, slotcompat, groupcompat, names = _G.CM90FitRule.pick_best(candidates)
-        log_md("MID Fit compat " .. spec.name .. " slot=" .. slot
-          .. " path=" .. path .. " group=" .. group
-          .. " slotcompat=" .. slotcompat
-          .. " groupcompat=" .. groupcompat
-          .. " pick=" .. tostring(pick))
-        log_chunks("LOW Fit candidates " .. spec.name .. " slot=" .. slot, names)
-        if pick then
-          log_md("HIGH Fit fitting pick " .. spec.name .. " slot=" .. slot
-            .. " macro=" .. pick .. " compat=" .. slotcompat)
-        else
-          log_md("MID Fit none " .. spec.name .. " slot=" .. slot .. " path=" .. path .. " group=" .. group)
+      local currentmissile = nil
+      if armament and missile_kind and cur ~= "" then
+        currentmissile = missile_kind(cur)
+      end
+      local replace = armament and cur ~= ""
+        and not _G.CM90FitRule.armament_allowed(currentmissile, mode)
+      -- Candidates are built for every slot: an occupied slot can be
+      -- upgraded when a compatible candidate strictly outranks the
+      -- standing module (walk_hull decides).
+      local candidates = candidate_rows(id, shipmacro, spec, slot, path, group, wares,
+        armament and missile_kind or nil, armament and mode or nil)
+      local display = candidates
+      local fallback = false
+      if armament then
+        display, fallback = _G.CM90FitRule.armament_set(candidates, mode)
+      end
+      local pick, slotcompat, groupcompat, names = _G.CM90FitRule.pick_best(display)
+      log_md("MID Fit compat " .. spec.name .. " slot=" .. slot
+        .. " path=" .. path .. " group=" .. group
+        .. " slotcompat=" .. slotcompat
+        .. " groupcompat=" .. groupcompat
+        .. " mode=" .. mode
+        .. " replace=" .. tostring(replace)
+        .. " occupied=" .. tostring(cur ~= "")
+        .. " fallback=" .. tostring(fallback)
+        .. " pick=" .. tostring(pick))
+      for r = 1, #candidates do
+        local cr = candidates[r]
+        if cr.slotok or cr.groupok then
+          local rank = _G.CM90FitRule.rank_candidate(cr)
+          log_md("LOW Fit rank " .. spec.name .. " slot=" .. slot
+            .. " macro=" .. cr.macro
+            .. " price=" .. tostring(rank.price)
+            .. " mk=" .. tostring(rank.mk)
+            .. " penalty=" .. tostring(rank.penalty))
         end
+      end
+      log_chunks("LOW Fit candidates " .. spec.name .. " slot=" .. slot, names)
+      if pick then
+        local picked = nil
+        for r = 1, #candidates do
+          if candidates[r].macro == pick then
+            picked = candidates[r]
+            break
+          end
+        end
+        log_md("HIGH Fit fitting pick " .. spec.name .. " slot=" .. slot
+          .. " macro=" .. pick
+          .. " price=" .. tostring(picked and picked.price or "?")
+          .. " mk=" .. tostring(picked and picked.mk or "?")
+          .. " compat=" .. slotcompat .. " mode=" .. mode)
       else
-        log_md("HIGH Fit found occupied keep " .. spec.name .. " slot=" .. slot
-          .. " macro=" .. cur)
+        log_md("MID Fit none " .. spec.name .. " slot=" .. slot .. " path=" .. path
+          .. " group=" .. group .. " mode=" .. mode)
       end
       slots[#slots + 1] = {
         spec = spec,
         name = spec.name,
         slot = slot,
         current = cur,
+        currentmissile = currentmissile,
+        currentmk = macro_mk(cur, nil),
+        currentprice = macro_price(cur),
         path = path,
         group = group,
         candidates = candidates,
       }
     end
   end
-  local picks = _G.CM90FitRule.walk_hull(slots)
-  log_md("HIGH Fit fitting n=" .. #picks)
+  local picks = _G.CM90FitRule.walk_hull(slots, mode)
+  for p = 1, #picks do
+    log_md("HIGH Fit fitting result " .. (picks[p].spec and picks[p].spec.name or "?")
+      .. " slot=" .. tostring(picks[p].slot)
+      .. " macro=" .. tostring(picks[p].macro)
+      .. " source=" .. tostring(picks[p].source))
+  end
+  log_md("HIGH Fit fitting n=" .. #picks .. " mode=" .. mode)
   return picks
 end
 
@@ -958,7 +1073,17 @@ local function ware_ids_for(wanted, kit)
   return _G.CM90FitRule.unique_ids(raw)
 end
 
-local function send_ware_apply(mode, wares, control)
+local function send_ammo_apply(kit)
+  local ammo = kit and kit.ammo or {}
+  log_md("HIGH Fit md-ammo n=" .. #ammo)
+  for i = 1, #ammo do
+    local ware = macro_to_ware(ammo[i].macro)
+    log_md("LOW Fit md-ammo i=" .. i .. " id=" .. ware)
+    notify_md("found_ammo", ware)
+  end
+end
+
+local function send_ware_apply(mode, wares, control, kit)
   local clear_name = "found_clear"
   local ware_name = "found_ware"
   if mode == "preset" then
@@ -967,6 +1092,9 @@ local function send_ware_apply(mode, wares, control)
   end
   log_md("HIGH Fit md-wares mode=" .. mode .. " n=" .. #wares .. " control=" .. tostring(control))
   notify_md(clear_name, "1")
+  if mode ~= "preset" then
+    send_ammo_apply(kit)
+  end
   for i = 1, #wares do
     log_md("LOW Fit md-ware i=" .. i .. " id=" .. wares[i])
     notify_md(ware_name, wares[i])
@@ -1021,11 +1149,7 @@ local function try_ammo(id, shipmacro, kit)
   for a = 1, #kit.ammo do
     local ammomacro = kit.ammo[a].macro
     if ammomacro ~= "" then
-      local done = false
       for k = 1, #kinds do
-        if done then
-          break
-        end
         local spec = kinds[k]
         local n = num_slots(id, shipmacro, spec)
         for slot = 1, n do
@@ -1044,8 +1168,6 @@ local function try_ammo(id, shipmacro, kit)
                 placed = placed + 1
                 log_md("HIGH Fit ammo-ok " .. spec.name .. " slot=" .. slot
                   .. " weapon=" .. weapon .. " ammo=" .. ammomacro)
-                done = true
-                break
               else
                 log_md("HIGH Fit ammo-fail " .. spec.name .. " slot=" .. slot
                   .. " weapon=" .. weapon .. " ammo=" .. ammomacro
@@ -1080,11 +1202,37 @@ local function dump_missile_cargo(id, label)
   end
 end
 
-local function ammo_compatible(weaponmacro, ammomacro)
-  local ok, yes = pcall(function()
-    return C.IsAmmoMacroCompatible(weaponmacro, ammomacro)
-  end)
-  return ok and yes
+-- Ammo kit for the found path. Takes the finished fitting list, asks the
+-- engine which missiles fit each armed weapon/turret slot, and lets the pure
+-- rule pick the best unique set. The result feeds ware_ids_for (so the
+-- missiles reach generate_loadout) and try_ammo (so weapons get their ammo).
+local function collect_ammo_kit(wanted)
+  local missiles = list_wares("missile")
+  local slots = {}
+  for i = 1, #(wanted or {}) do
+    local row = wanted[i]
+    local name = row.spec and row.spec.name or ""
+    if (name == "weapon" or name == "turret") and row.macro and row.macro ~= "" then
+      local candidates = {}
+      for m = 1, #missiles do
+        local cand = ware_macro(missiles[m])
+        if cand ~= "" then
+          candidates[#candidates + 1] = {
+            macro = cand,
+            mk = macro_mk(cand, missiles[m]),
+            price = ware_price(missiles[m]),
+            ok = ammo_compatible(row.macro, cand),
+          }
+        end
+      end
+      slots[#slots + 1] = { macro = row.macro, candidates = candidates }
+    end
+  end
+  local ammo = _G.CM90FitRule.plan_ammo(slots)
+  for a = 1, #ammo do
+    log_md("HIGH Fit ammo pick macro=" .. ammo[a].macro)
+  end
+  return { ammo = ammo, thruster = nil, software = nil }
 end
 
 local function log_ammo(id, shipmacro, label)
@@ -1193,6 +1341,9 @@ local function on_job(_, payload)
   if payload:sub(1, 7) == "preset|" then
     job.mode = "preset"
     job.loadoutid = payload:sub(8)
+  elseif payload == "guns" or payload == "missiles" then
+    job.mode = payload
+    job.loadoutid = ""
   else
     job.mode = "compat"
     job.loadoutid = ""
@@ -1255,6 +1406,7 @@ local function fit_api()
     ware_ids_for = ware_ids_for,
     send_ware_apply = send_ware_apply,
     collect_found_picks = collect_found_picks,
+    collect_ammo_kit = collect_ammo_kit,
     collect_occupied_virtual = collect_occupied_virtual,
     collect_occupied = collect_occupied,
     set_pending = function(id, wanted, kit)
@@ -1303,7 +1455,7 @@ local function on_fit(_, obj)
     log_md("HIGH Fit result FAIL found-bridge")
     return
   end
-  _G.CM90Fit.install_found(api, id, macro, fitting)
+  _G.CM90Fit.install_found(api, id, macro, job.mode)
 end
 
 local function init()

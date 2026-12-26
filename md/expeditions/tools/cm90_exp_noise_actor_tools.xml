@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scenario-owned drone actor for machine-only communications. -->
+<mdscript name="cm90_exp_noise_actor_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues><library name="Create"><actions>
+    <set_value name="$na_req" exact="$exp_request"/><set_value name="$na_actor" exact="null"/><set_value name="$na_error" exact="''"/>
+    <do_if value="not $na_req.$missioncue?"><set_value name="$na_error" exact="'mission_cue_missing'"/></do_if>
+    <do_else><create_cue_actor name="$na_actor" cue="$na_req.$missioncue"><select race="race.drone"/><owner exact="faction.xenon"/><name name="'XENON // UNKNOWN ORIGIN'"/><page exact="20299"/></create_cue_actor>
+      <do_if value="not $na_actor?"><set_value name="$na_error" exact="'actor_create_failed'"/></do_if><do_else>
+        <set_entity_traits entity="$na_actor" missionactor="true" customhandler="false" subtitlename="true"/>
+        <set_entity_overrides entity="$na_actor" title="'XENON // UNKNOWN ORIGIN'" icon="'factionrepresentative'"/>
+        <set_value name="$na_actor.$cutscenekey" exact="table[$key = 'ShowNoise']"/>
+      </do_else>
+    </do_else>
+    <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool actor.noise ok=' + ($na_error == '') + ' actor=' + $na_actor + ' cue=' + $na_req.$missioncue"/>
+    <set_value name="$exp_result" exact="table[$tool = 'actor.noise', $version = 1, $ok = $na_error == '', $error = $na_error, $actor = $na_actor]"/>
+  </actions></library></cues>
+</mdscript>

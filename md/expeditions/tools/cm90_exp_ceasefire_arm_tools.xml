@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scenario-local group ceasefire. Does not change faction relations or reputation. -->
+<mdscript name="cm90_exp_ceasefire_arm_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues><library name="Arm"><actions>
+    <set_value name="$ca_req" exact="$exp_request"/><set_value name="$ca_count" exact="0"/><set_value name="$ca_error" exact="''"/>
+    <do_if value="not $ca_req.$ships? or $ca_req.$ships.count == 0"><set_value name="$ca_error" exact="'ships_required'"/></do_if>
+    <do_else><do_for_each name="$ca_ship" in="$ca_req.$ships"><do_if value="$ca_ship? and $ca_ship.exists">
+      <cease_fire object="$ca_ship"/><set_object_relation_behaviour object="$ca_ship" disable="true"/><set_value name="$ca_count" operation="add"/>
+      <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool ceasefire.arm object=' + $ca_ship + ' pos=' + $ca_ship.position + ' owner=' + $ca_ship.owner"/>
+    </do_if></do_for_each></do_else>
+    <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool ceasefire.arm ships=' + $ca_count + ' error=' + $ca_error"/>
+    <set_value name="$exp_result" exact="table[$tool = 'ceasefire.arm', $version = 1, $ok = $ca_error == '' and $ca_count gt 0, $error = $ca_error, $count = $ca_count]"/>
+  </actions></library></cues>
+</mdscript>

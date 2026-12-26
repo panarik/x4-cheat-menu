@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="cm90_microscene_xenon_noise_channel" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <!-- Sequential two-transmission machine: open -> speak -> close window on speech end -> 4s quiet gap -> repeat. -->
+  <cues>
+    <!-- Long-lived cue owner: cue actors are removed when their owning cue ends. -->
+    <cue name="Actor_Host" namespace="this" checkinterval="5s">
+      <conditions><check_value value="false"/></conditions>
+      <actions><set_value name="$nz_hostbeat" exact="player.age"/></actions>
+    </cue>
+
+    <!-- Opens one noise window for the current stage (5 or 6) via tools only. -->
+    <library name="Open_Line"><actions>
+      <do_if value="md.$cm90.$micro.$noise != null">
+        <set_value name="$ol_line" exact="md.$cm90.$micro.$noise.$stage"/>
+        <set_value name="$exp_request" exact="table[$actor = md.$cm90.$micro.$noise.$actor, $line = $ol_line, $page = 359501]"/><include_actions ref="md.cm90_exp_noise_comm_tools.Transmit"/>
+        <set_value name="md.$cm90.$micro.$noise.$cut" exact="$exp_result.$cutsceneid"/>
+        <set_value name="md.$cm90.$micro.$noise.$spoken" exact="false"/>
+        <set_value name="md.$cm90.$micro.$noise.$open_age" exact="player.age"/>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Micro noise window OPEN line=' + $ol_line + ' run=' + md.$cm90.$micro.$noise.$runid + ' cutscene=' + $exp_result.$cutsceneid + ' ok=' + $exp_result.$ok + ' age=' + player.age"/>
+      </do_if>
+    </actions></library>
+
+    <!-- Closes current window and advances: 5 -> 4s quiet gap -> 6; after 6 -> cleanup. -->
+    <library name="Close_And_Advance"><actions>
+      <do_if value="md.$cm90.$micro.$noise != null">
+        <do_if value="md.$cm90.$micro.$noise.$active and (md.$cm90.$micro.$noise.$stage == 5 or md.$cm90.$micro.$noise.$stage == 6)">
+        <set_value name="$ca_stage" exact="md.$cm90.$micro.$noise.$stage"/>
+        <set_value name="$ca_run" exact="md.$cm90.$micro.$noise.$runid"/>
+        <set_value name="$ca_cut" exact="if md.$cm90.$micro.$noise.$cut? then md.$cm90.$micro.$noise.$cut else null"/>
+        <set_value name="$ca_ext" exact="false"/><do_if value="md.$cm90.$micro.$noise.$external?"><do_if value="md.$cm90.$micro.$noise.$external"><set_value name="$ca_ext" exact="true"/></do_if></do_if>
+        <set_value name="md.$cm90.$micro.$noise.$cut" exact="null"/>
+        <set_value name="md.$cm90.$micro.$noise.$stage" exact="0"/>
+        <set_value name="$exp_request" exact="table[$cutsceneid = $ca_cut, $sound = true]"/><include_actions ref="md.cm90_exp_comm_close_tools.Close"/>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Micro noise window CLOSED stage=' + $ca_stage + ' run=' + $ca_run + ' cutscene=' + $ca_cut + ' age=' + player.age"/>
+        <do_if value="$ca_stage == 5">
+          <set_value name="md.$cm90.$micro.$noise.$spoken" exact="false"/>
+          <set_value name="md.$cm90.$micro.$status" exact="'Xenon noise channel: first transmission closed, next in 4s'"/>
+          <signal_cue_instantly cue="Second" param="$ca_run"/>
+        </do_if>
+        <do_else>
+          <set_value name="md.$cm90.$micro.$noise.$active" exact="false"/>
+          <set_value name="$ca_actor" exact="md.$cm90.$micro.$noise.$actor"/><set_value name="$ca_host" exact="md.$cm90.$micro.$noise.$missioncue"/>
+          <set_value name="md.$cm90.$micro.$noise.$actor" exact="null"/>
+          <set_value name="$exp_request" exact="table[$missioncue = $ca_host, $actor = $ca_actor]"/><include_actions ref="md.cm90_exp_actor_remove_tools.Remove"/>
+          <set_value name="md.$cm90.$micro.$status" exact="'Xenon noise channel complete: both transmissions closed and cleaned up'"/>
+          <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Micro noise COMPLETE and cleanup run=' + $ca_run + ' age=' + player.age"/>
+          <do_if value="$ca_ext">
+            <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Micro noise EXTERNAL DONE -> signalling md.cm90_exp_escort_signal.Scene_Noise_Done run=' + $ca_run + ' age=' + player.age"/>
+            <signal_cue_instantly cue="md.cm90_exp_escort_signal.Scene_Noise_Done" param="$ca_run"/>
+          </do_if>
+        </do_else>
+        </do_if>
+      </do_if>
+    </actions></library>
+
+    <cue name="Start" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <signal_cue_instantly cue="Stop"/>
+      <set_value name="$nz_run" exact="1"/><do_if value="md.$cm90.$micro.$noiseseq != null"><set_value name="$nz_run" exact="md.$cm90.$micro.$noiseseq + 1"/></do_if>
+      <set_value name="md.$cm90.$micro.$noiseseq" exact="$nz_run"/>
+      <set_value name="$exp_request" exact="table[$missioncue = md.cm90_microscene_xenon_noise_channel.Actor_Host]"/><include_actions ref="md.cm90_exp_noise_actor_tools.Create"/>
+      <set_value name="md.$cm90.$micro.$noise" exact="table[$active = $exp_result.$ok, $runid = $nz_run, $actor = $exp_result.$actor, $missioncue = md.cm90_microscene_xenon_noise_channel.Actor_Host, $stage = 5, $cut = null, $spoken = false, $open_age = player.age, $external = false]"/>
+      <do_if value="event.param.$external?"><do_if value="event.param.$external"><set_value name="md.$cm90.$micro.$noise.$external" exact="true"/><signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Micro noise Start EXTERNAL mode requested by caller run=' + $nz_run + ' age=' + player.age"/></do_if></do_if>
+      <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Micro noise Start ok=' + $exp_result.$ok + ' run=' + $nz_run + ' actor=' + $exp_result.$actor + ' age=' + player.age"/>
+      <do_if value="$exp_result.$ok">
+        <set_value name="md.$cm90.$micro.$status" exact="'Xenon noise channel: transmission 1 of 2'"/>
+        <include_actions ref="md.cm90_microscene_xenon_noise_channel.Open_Line"/>
+      </do_if>
+      <do_else><set_value name="md.$cm90.$micro.$active" exact="false"/><set_value name="md.$cm90.$micro.$status" exact="'Noise channel failed: ' + $exp_result.$error"/></do_else>
+    </actions></cue>
+
+    <!-- Inter-transmission pause: 4s after window 1 closed before window 2 opens. -->
+    <cue name="Second" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><delay exact="4s"/><actions>
+      <do_if value="md.$cm90.$micro.$noise != null">
+      <do_if value="md.$cm90.$micro.$noise.$active and md.$cm90.$micro.$noise.$runid == event.param and md.$cm90.$micro.$noise.$stage == 0">
+        <set_value name="md.$cm90.$micro.$noise.$stage" exact="6"/>
+        <set_value name="md.$cm90.$micro.$status" exact="'Xenon noise channel: transmission 2 of 2'"/>
+        <include_actions ref="md.cm90_microscene_xenon_noise_channel.Open_Line"/>
+      </do_if>
+      </do_if>
+    </actions></cue>
+
+    <!-- Single poller: issues speak once per window after 0.6s settle; 11s safety cap per stage. -->
+    <cue name="Driver" instantiate="true" namespace="this" checkinterval="0.25s">
+      <conditions><check_value value="md.$cm90.$micro?"/></conditions>
+      <actions>
+        <do_if value="md.$cm90.$micro.$noise != null">
+          <do_if value="md.$cm90.$micro.$noise.$active">
+            <do_if value="(md.$cm90.$micro.$noise.$stage == 5 or md.$cm90.$micro.$noise.$stage == 6) and not md.$cm90.$micro.$noise.$spoken and player.age - md.$cm90.$micro.$noise.$open_age ge 0.6">
+              <set_value name="md.$cm90.$micro.$noise.$spoken" exact="true"/>
+              <set_value name="$dv_line" exact="md.$cm90.$micro.$noise.$stage"/>
+              <set_value name="$exp_request" exact="table[$actor = md.$cm90.$micro.$noise.$actor, $page = 359501, $line = $dv_line, $priority = 80, $recipient = player.entity]"/><include_actions ref="md.cm90_exp_speech_speak_tools.Speak"/>
+              <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Micro noise speak ISSUED line=' + $dv_line + ' ok=' + $exp_result.$ok + ' age=' + player.age"/>
+            </do_if>
+            <do_if value="(md.$cm90.$micro.$noise.$stage == 5 or md.$cm90.$micro.$noise.$stage == 6) and player.age - md.$cm90.$micro.$noise.$open_age gt 11">
+              <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Micro noise SAFETY advance stage=' + md.$cm90.$micro.$noise.$stage + ' age=' + player.age"/>
+              <include_actions ref="md.cm90_microscene_xenon_noise_channel.Close_And_Advance"/>
+            </do_if>
+          </do_if>
+        </do_if>
+      </actions>
+    </cue>
+
+    <!-- Close window as soon as the current subtitle/speech finishes naturally (param3=0). -->
+    <cue name="On_Done" instantiate="true" namespace="this">
+      <conditions><event_speak_finished/></conditions>
+      <actions>
+        <do_if value="md.$cm90.$micro?">
+          <do_if value="md.$cm90.$micro.$noise != null">
+            <do_if value="md.$cm90.$micro.$noise.$active and md.$cm90.$micro.$noise.$spoken and event.object == md.$cm90.$micro.$noise.$actor and event.param3 == 0">
+              <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH Micro noise speech finished naturally stage=' + md.$cm90.$micro.$noise.$stage + ' age=' + player.age"/>
+              <include_actions ref="md.cm90_microscene_xenon_noise_channel.Close_And_Advance"/>
+            </do_if>
+          </do_if>
+        </do_if>
+      </actions>
+    </cue>
+
+    <cue name="Stop" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <do_if value="md.$cm90.$micro.$noise != null">
+        <set_value name="$nst" exact="md.$cm90.$micro.$noise"/>
+        <set_value name="md.$cm90.$micro.$noise" exact="null"/>
+        <set_value name="$nst.$active" exact="false"/>
+        <set_value name="$exp_request" exact="table[$cutsceneid = $nst.$cut, $sound = false]"/><include_actions ref="md.cm90_exp_comm_close_tools.Close"/>
+        <do_if value="$nst.$actor != null"><set_value name="$exp_request" exact="table[$missioncue = $nst.$missioncue, $actor = $nst.$actor]"/><include_actions ref="md.cm90_exp_actor_remove_tools.Remove"/></do_if>
+      </do_if>
+    </actions></cue>
+  </cues>
+</mdscript>

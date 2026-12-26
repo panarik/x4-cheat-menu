@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions tool contract v1: faction resolution.
+  include_actions ref="md.cm90_exp_faction_tools.Resolve"
+  Input:  $exp_request = table[$id = 'scaleplate', $fallback = 'ownerless']
+  Output: $exp_result = table[$tool, $version, $ok, $error, $faction, $requested, $fallback_used]
+  Synchronous; owns no UI or expedition runtime state.
+-->
+<mdscript name="cm90_exp_faction_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+	<cues>
+		<library name="Resolve">
+			<actions>
+				<set_value name="$fac_req" exact="$exp_request"/>
+				<set_value name="$fac_id" exact="$fac_req.$id"/>
+				<do_if value="not $fac_id"><set_value name="$fac_id" exact="'ownerless'"/></do_if>
+				<set_value name="$fac_fallback" exact="'ownerless'"/><do_if value="$fac_req.$fallback?"><set_value name="$fac_fallback" exact="$fac_req.$fallback"/></do_if>
+				<do_if value="not $fac_fallback"><set_value name="$fac_fallback" exact="'ownerless'"/></do_if>
+				<set_value name="$fac_found" exact="null"/>
+				<set_value name="$fac_used_fallback" exact="false"/>
+				<do_for_each name="$fac_f" in="lookup.faction.list">
+					<do_if value="not $fac_found and $fac_f.id == $fac_id"><set_value name="$fac_found" exact="$fac_f"/></do_if>
+				</do_for_each>
+				<do_if value="not $fac_found">
+					<set_value name="$fac_used_fallback" exact="true"/>
+					<do_for_each name="$fac_f" in="lookup.faction.list">
+						<do_if value="not $fac_found and $fac_f.id == $fac_fallback"><set_value name="$fac_found" exact="$fac_f"/></do_if>
+					</do_for_each>
+				</do_if>
+				<do_if value="not $fac_found">
+					<do_for_each name="$fac_f" in="lookup.faction.list">
+						<do_if value="not $fac_found and $fac_f.id == 'player'"><set_value name="$fac_found" exact="$fac_f"/></do_if>
+					</do_for_each>
+				</do_if>
+				<set_value name="$exp_result" exact="table[$tool = 'faction.resolve', $version = 1, $ok = $fac_found != null, $error = (if $fac_found then '' else 'faction_not_found'), $faction = $fac_found, $requested = $fac_id, $fallback_used = $fac_used_fallback]"/>
+			</actions>
+		</library>
+	</cues>
+</mdscript>

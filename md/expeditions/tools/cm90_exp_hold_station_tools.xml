@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions tool: force ships to hold station and hold fire (phases 1-3 lock).
+  Uses native Wait order flags verified in order.wait AIS:
+    holdfire=true sets weaponmode.holdfire until order is completed/aborted (auto-restores in cleanup);
+    noattackresponse=true ignores interrupt.attacked; skipalignment=true prevents ecliptic turn;
+    order script runs stop_moving. timeout=0s makes hold indefinite until Release cancels orders.
+  Relation boost is ADDITIVE: -1.0 on Xenon (base -1) clamps at -1 = RED brackets to player; applying -1.0 to Terrans (base ~+0.7) dropped them to -0.3 (-30)
+  which user flagged. Therefore -1.0 red boost is applied ONLY to faction.xenon ships; non-Xenons get reset_relation_boost (natural standing)
+  and stay passive via Wait holdfire=true and noattackresponse=true.
+  Contract v1, synchronous include_actions ref="md.cm90_exp_hold_station_tools.Hold".
+  Input $exp_request = table[$ships]
+  Output $exp_result = table[$tool, $version, $ok, $error, $count]
+-->
+<mdscript name="cm90_exp_hold_station_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="Hold">
+      <actions>
+        <set_value name="$hs_req" exact="$exp_request"/>
+        <set_value name="$hs_count" exact="0"/><set_value name="$hs_error" exact="''"/>
+        <do_if value="not $hs_req.$ships?"><set_value name="$hs_error" exact="'ships_required'"/></do_if>
+        <do_elseif value="$hs_req.$ships.count == 0"><set_value name="$hs_error" exact="'ships_empty'"/></do_elseif>
+        <do_else>
+          <do_for_each name="$hs_s" in="$hs_req.$ships">
+            <do_if value="$hs_s != null">
+              <do_if value="$hs_s.exists">
+                <cancel_all_orders object="$hs_s"/>
+                <do_if value="$hs_s.owner.id == 'xenon'">
+                  <set_relation_boost object="$hs_s" faction="faction.player" value="-1.0" decay="0" delay="0s" silent="true"/>
+                </do_if>
+                <do_else>
+                  <reset_relation_boost object="$hs_s" faction="faction.player"/>
+                </do_else>
+                <create_order name="$hs_order" object="$hs_s" id="'Wait'" default="true">
+                  <param name="timeout" value="0s"/>
+                  <param name="holdfire" value="true"/>
+                  <param name="noattackresponse" value="true"/>
+                  <param name="skipalignment" value="true"/>
+                  <param name="fidget" value="false"/>
+                </create_order>
+                <set_value name="$hs_count" operation="add"/>
+                <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool hold.station apply ship=' + $hs_s + ' name=' + $hs_s.knownname + ' mode=' + (if $hs_s.owner.id == 'xenon' then 'red_xenon_-1' else 'natural_reset' + ' pos=' + $hs_s.position + ' order=' + $hs_s.order + ' age=' + player.age"/>
+              </do_if>
+            </do_if>
+          </do_for_each>
+          <do_if value="$hs_count == 0"><set_value name="$hs_error" exact="'no_valid_ships'"/></do_if>
+        </do_else>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool hold.station summary count=' + $hs_count + ' error=' + $hs_error + ' age=' + player.age"/>
+        <set_value name="$exp_result" exact="table[$tool = 'hold.station', $version = 1, $ok = $hs_error == '', $error = $hs_error, $count = $hs_count]"/>
+      </actions>
+    </library>
+  </cues>
+</mdscript>

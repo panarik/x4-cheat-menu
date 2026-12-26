@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Reusable Terran-Xenon formation mechanism and its standalone microscene.
+  Uses temporary global Terran/Xenon neutrality set before the first ship is created.
+  Caller owns $ms_result.$globalceasefire and must run RestoreCeasefire on cleanup or war transition.
+  Embed: set $ms_request and include_actions md.cm90_microscene_terran_and_xenon_together.Spawn.
+  Standalone: md.cm90_exp_microscenes.Start with $id='terran_xenon' and placement args.
+-->
+<mdscript name="cm90_microscene_terran_and_xenon_together" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+    <library name="RestoreCeasefire"><actions>
+      <set_value name="$rc_formation" exact="$ms_request.$formation"/>
+      <set_value name="$ms_release_result" exact="table[$ok = true, $error = '', $restored = false]"/>
+      <do_if value="$rc_formation? and $rc_formation.$globalceasefire? and $rc_formation.$globalceasefire.$applied?">
+        <set_value name="$rc_gc" exact="$rc_formation.$globalceasefire"/>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO formation global relation restore begin before=' + $rc_gc.$before + ' current=' + $rc_gc.$faction.relationto.{$rc_gc.$otherfaction} + ' age=' + player.age"/>
+        <set_value name="$exp_request" exact="table[$faction = $rc_gc.$faction, $otherfaction = $rc_gc.$otherfaction, $value = $rc_gc.$before]"/>
+        <include_actions ref="md.cm90_exp_faction_relation_tools.Set"/>
+        <set_value name="$ms_release_result" exact="$exp_result"/>
+      </do_if>
+    </actions></library>
+
+    <library name="Spawn"><actions>
+      <set_value name="$tx_req" exact="$ms_request"/><set_value name="$tx_error" exact="''"/><set_value name="$tx_move" exact="false"/><do_if value="$tx_req.$move?"><do_if value="$tx_req.$move != null"><set_value name="$tx_move" exact="$tx_req.$move"/></do_if></do_if>
+      <set_value name="$tx_holdstation" exact="true"/><do_if value="$tx_req.$holdstation?"><do_if value="$tx_req.$holdstation != null"><set_value name="$tx_holdstation" exact="$tx_req.$holdstation"/></do_if></do_if>
+      <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO formation.Spawn begin age=' + player.age + ' request=' + $tx_req + ' player=' + player.entity.position"/>
+      <set_value name="$tx_ships" exact="[]"/><set_value name="$tx_terr" exact="[]"/><set_value name="$tx_xen" exact="[]"/><set_value name="$tx_obs" exact="[]"/>
+      <set_value name="$tx_gc" exact="null"/><set_value name="$tx_echo1" exact="null"/><set_value name="$tx_echo2" exact="null"/><set_value name="$tx_echo3" exact="null"/><set_value name="$tx_xenon1" exact="null"/><set_value name="$tx_xenon2" exact="null"/><set_value name="$tx_xenon3" exact="null"/>
+      <set_value name="$ms_result" exact="table[$ok = false, $error = '', $ships = [], $observers = [], $terran = [], $xenon = [], $echo1 = null, $echo2 = null, $echo3 = null, $xenon1 = null, $globalceasefire = null]"/>
+      <do_if value="not $tx_req.$place?"><set_value name="$tx_req.$place" exact="'ahead'"/></do_if>
+      <do_if value="not $tx_req.$distancekm?"><set_value name="$tx_req.$distancekm" exact="15"/></do_if>
+
+      <!-- Global peace (0.01 inside neutral range, not exact boundary 0) must exist before the first opposing hull appears. -->
+      <set_value name="$exp_request" exact="table[$faction = faction.terran, $otherfaction = faction.xenon, $value = 0.01]"/>
+      <include_actions ref="md.cm90_exp_faction_relation_tools.Set"/>
+      <set_value name="$tx_gc" exact="$exp_result"/>
+      <do_if value="not $tx_gc.$ok"><set_value name="$tx_error" exact="'global_ceasefire_failed: ' + $tx_gc.$error"/></do_if>
+      <do_elseif value="faction.terran.hasrelation.enemy.{faction.xenon} or faction.xenon.hasrelation.enemy.{faction.terran}"><set_value name="$tx_error" exact="'global_ceasefire_still_enemy'"/></do_elseif>
+
+      <do_if value="$tx_error == ''">
+        <set_value name="$ms_request" exact="table[$macro = macro.ship_ter_m_corvette_01_a_macro, $factionid = 'terran', $place = $tx_req.$place, $distancekm = $tx_req.$distancekm, $xkm = $tx_req.$xkm, $ykm = $tx_req.$ykm + 0.3, $zkm = $tx_req.$zkm, $name = 'Echo One']"/><include_actions ref="md.cm90_microscene_terran_and_xenon_together.Spawn_One"/><set_value name="$tx_echo1" exact="$tx_ship"/>
+        <set_value name="$ms_request" exact="table[$macro = macro.ship_ter_s_fighter_02_a_macro, $factionid = 'terran', $place = $tx_req.$place, $distancekm = $tx_req.$distancekm, $xkm = $tx_req.$xkm - 0.4, $ykm = $tx_req.$ykm + 0.5, $name = 'Echo Two']"/><include_actions ref="md.cm90_microscene_terran_and_xenon_together.Spawn_One"/><set_value name="$tx_echo2" exact="$tx_ship"/>
+        <set_value name="$ms_request" exact="table[$macro = macro.ship_ter_s_fighter_02_a_macro, $factionid = 'terran', $place = $tx_req.$place, $distancekm = $tx_req.$distancekm, $xkm = $tx_req.$xkm - 0.8, $ykm = $tx_req.$ykm + 0.5, $name = 'Echo Three']"/><include_actions ref="md.cm90_microscene_terran_and_xenon_together.Spawn_One"/><set_value name="$tx_echo3" exact="$tx_ship"/>
+        <set_value name="$ms_request" exact="table[$macro = macro.ship_xen_m_corvette_01_a_macro, $factionid = 'xenon', $place = $tx_req.$place, $distancekm = $tx_req.$distancekm, $xkm = $tx_req.$xkm - 0.6, $ykm = $tx_req.$ykm + 0.1, $name = 'Observation Xenon One']"/><include_actions ref="md.cm90_microscene_terran_and_xenon_together.Spawn_One"/><set_value name="$tx_xenon1" exact="$tx_ship"/>
+        <set_value name="$ms_request" exact="table[$macro = macro.ship_xen_s_fighter_01_a_macro, $factionid = 'xenon', $place = $tx_req.$place, $distancekm = $tx_req.$distancekm, $xkm = $tx_req.$xkm - 1.0, $ykm = $tx_req.$ykm + 0.3, $name = 'Observation Xenon Two']"/><include_actions ref="md.cm90_microscene_terran_and_xenon_together.Spawn_One"/><set_value name="$tx_xenon2" exact="$tx_ship"/>
+        <set_value name="$ms_request" exact="table[$macro = macro.ship_xen_s_fighter_01_a_macro, $factionid = 'xenon', $place = $tx_req.$place, $distancekm = $tx_req.$distancekm, $xkm = $tx_req.$xkm - 1.4, $ykm = $tx_req.$ykm + 0.2, $name = 'Observation Xenon Three']"/><include_actions ref="md.cm90_microscene_terran_and_xenon_together.Spawn_One"/><set_value name="$tx_xenon3" exact="$tx_ship"/>
+      </do_if>
+
+      <!-- Rebuild all lists from the six explicit ship slots so list count always matches real hulls. -->
+      <do_if value="$tx_echo1? and $tx_echo1.exists"><append_to_list name="$tx_ships" exact="$tx_echo1"/><append_to_list name="$tx_terr" exact="$tx_echo1"/><append_to_list name="$tx_obs" exact="$tx_echo1"/></do_if>
+      <do_if value="$tx_echo2? and $tx_echo2.exists"><append_to_list name="$tx_ships" exact="$tx_echo2"/><append_to_list name="$tx_terr" exact="$tx_echo2"/><append_to_list name="$tx_obs" exact="$tx_echo2"/></do_if>
+      <do_if value="$tx_echo3? and $tx_echo3.exists"><append_to_list name="$tx_ships" exact="$tx_echo3"/><append_to_list name="$tx_terr" exact="$tx_echo3"/><append_to_list name="$tx_obs" exact="$tx_echo3"/></do_if>
+      <do_if value="$tx_xenon1? and $tx_xenon1.exists"><append_to_list name="$tx_ships" exact="$tx_xenon1"/><append_to_list name="$tx_xen" exact="$tx_xenon1"/><append_to_list name="$tx_obs" exact="$tx_xenon1"/></do_if>
+      <do_if value="$tx_xenon2? and $tx_xenon2.exists"><append_to_list name="$tx_ships" exact="$tx_xenon2"/><append_to_list name="$tx_xen" exact="$tx_xenon2"/><append_to_list name="$tx_obs" exact="$tx_xenon2"/></do_if>
+      <do_if value="$tx_xenon3? and $tx_xenon3.exists"><append_to_list name="$tx_ships" exact="$tx_xenon3"/><append_to_list name="$tx_xen" exact="$tx_xenon3"/><append_to_list name="$tx_obs" exact="$tx_xenon3"/></do_if>
+      <set_value name="$ms_result.$ships" exact="$tx_ships"/><set_value name="$ms_result.$terran" exact="$tx_terr"/><set_value name="$ms_result.$xenon" exact="$tx_xen"/><set_value name="$ms_result.$observers" exact="$tx_obs"/>
+      <set_value name="$ms_result.$echo1" exact="$tx_echo1"/><set_value name="$ms_result.$echo2" exact="$tx_echo2"/><set_value name="$ms_result.$echo3" exact="$tx_echo3"/><set_value name="$ms_result.$xenon1" exact="$tx_xenon1"/>
+      <set_value name="$ms_result.$globalceasefire" exact="$tx_gc"/>
+
+      <do_if value="$tx_error == '' and $tx_ships.count != 6"><set_value name="$tx_error" exact="'formation_incomplete'"/></do_if>
+      <do_if value="$tx_error == ''">
+        <!-- Keep local reputation-change protection, but global relations are the peace mechanism. -->
+        <set_value name="$exp_request" exact="table[$ships = $tx_ships]"/><include_actions ref="md.cm90_exp_ceasefire_arm_tools.Arm"/><do_if value="not $exp_result.$ok"><set_value name="$tx_error" exact="$exp_result.$error"/></do_if>
+      </do_if>
+      <do_if value="$tx_error == '' and $tx_holdstation and not $tx_move">
+        <set_value name="$exp_request" exact="table[$ships = $tx_ships]"/><include_actions ref="md.cm90_exp_hold_station_tools.Hold"/>
+        <do_if value="not $exp_result.$ok"><set_value name="$tx_error" exact="$exp_result.$error"/></do_if>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO formation stationary hold applied count=' + $exp_result.$count + ' ok=' + $exp_result.$ok + ' age=' + player.age"/>
+      </do_if>
+      <do_if value="$tx_error == '' and $tx_move">
+        <!-- One leader flies a straight parallel heading (no travel drive, no highways, exact point); all 5 others hold tight Escort formation on Echo One. -->
+        <set_value name="$exp_request" exact="table[$space = $ms_result.$echo1.sector, $x = $ms_result.$echo1.position.x + 20km, $y = $ms_result.$echo1.position.y, $z = $ms_result.$echo1.position.z]"/><include_actions ref="md.cm90_exp_position_tools.Create"/><set_value name="$tx_dest" exact="$exp_result.$position"/>
+        <set_value name="$exp_request" exact="table[$ship = $ms_result.$echo1, $sector = $ms_result.$echo1.sector, $position = $tx_dest, $noboost = true, $precise = true, $uselocalhighways = false]"/><include_actions ref="md.cm90_exp_move_tools.Move"/>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO formation parallel leader course dest=' + $tx_dest + ' orderOk=' + $exp_result.$ok + ' age=' + player.age"/>
+        <set_value name="$exp_request" exact="table[$ship = $ms_result.$echo2, $target = $ms_result.$echo1, $spacing = 400m]"/><include_actions ref="md.cm90_exp_follow_tools.Follow"/>
+        <set_value name="$exp_request" exact="table[$ship = $ms_result.$echo3, $target = $ms_result.$echo1, $spacing = 400m]"/><include_actions ref="md.cm90_exp_follow_tools.Follow"/>
+        <set_value name="$exp_request" exact="table[$ship = $ms_result.$xenon1, $target = $ms_result.$echo1, $spacing = 400m]"/><include_actions ref="md.cm90_exp_follow_tools.Follow"/>
+        <do_if value="$ms_result.$xenon.{2} != null"><set_value name="$exp_request" exact="table[$ship = $ms_result.$xenon.{2}, $target = $ms_result.$echo1, $spacing = 400m]"/><include_actions ref="md.cm90_exp_follow_tools.Follow"/></do_if>
+        <do_if value="$ms_result.$xenon.{3} != null"><set_value name="$exp_request" exact="table[$ship = $ms_result.$xenon.{3}, $target = $ms_result.$echo1, $spacing = 400m]"/><include_actions ref="md.cm90_exp_follow_tools.Follow"/></do_if>
+      </do_if>
+
+      <do_if value="$tx_error != ''">
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO formation cleanup after error error=' + $tx_error + ' localships=' + $tx_ships.count + ' age=' + player.age"/>
+        <set_value name="$exp_request" exact="table[$ships = $tx_ships]"/><include_actions ref="md.cm90_exp_ceasefire_disarm_tools.Disarm"/>
+        <set_value name="$exp_request" exact="table[$objects = $tx_ships]"/><include_actions ref="md.cm90_exp_object_remove_tools.Remove"/>
+        <do_if value="$tx_gc? and $tx_gc.$applied?">
+          <set_value name="$exp_request" exact="table[$faction = $tx_gc.$faction, $otherfaction = $tx_gc.$otherfaction, $value = $tx_gc.$before]"/><include_actions ref="md.cm90_exp_faction_relation_tools.Set"/>
+        </do_if>
+        <set_value name="$ms_result.$ships" exact="[]"/><set_value name="$ms_result.$terran" exact="[]"/><set_value name="$ms_result.$xenon" exact="[]"/><set_value name="$ms_result.$observers" exact="[]"/>
+        <set_value name="$ms_result.$echo1" exact="null"/><set_value name="$ms_result.$echo2" exact="null"/><set_value name="$ms_result.$echo3" exact="null"/><set_value name="$ms_result.$xenon1" exact="null"/>
+        <set_value name="$ms_result.$globalceasefire" exact="null"/>
+      </do_if>
+      <set_value name="$ms_result.$ok" exact="$tx_error == ''"/><set_value name="$ms_result.$error" exact="$tx_error"/>
+      <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO formation.Spawn end ok=' + $ms_result.$ok + ' error=' + $tx_error + ' ships=' + $ms_result.$ships.count + ' globalneutral=' + (not faction.terran.hasrelation.enemy.{faction.xenon}) + ' age=' + player.age"/>
+    </actions></library>
+
+    <library name="Spawn_One"><actions>
+      <set_value name="$exp_request" exact="$ms_request"/><include_actions ref="md.cm90_exp_ship_tools.Create"/><set_value name="$tx_ship" exact="$exp_result.$ship"/>
+      <do_if value="$exp_result.$ok"><set_value name="$exp_request" exact="table[$object = $tx_ship, $name = $ms_request.$name]"/><include_actions ref="md.cm90_exp_name_tools.Set"/></do_if>
+      <do_else><set_value name="$tx_ship" exact="null"/><do_if value="$tx_error == ''"><set_value name="$tx_error" exact="$exp_result.$error"/></do_if></do_else>
+    </actions></library>
+
+    <cue name="Start" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <signal_cue_instantly cue="Stop"/>
+      <set_value name="$ms_request" exact="table[$place = event.param.$place, $distancekm = event.param.$dist, $xkm = event.param.$xkm, $ykm = event.param.$ykm, $zkm = event.param.$zkm]"/><include_actions ref="md.cm90_microscene_terran_and_xenon_together.Spawn"/>
+      <set_value name="md.$cm90.$micro.$formation" exact="$ms_result"/>
+      <do_if value="$ms_result.$ok"><set_value name="md.$cm90.$micro.$status" exact="'Terran-Xenon group holding station: 6 ships stationary (holdfire + noattackresponse), non-aggressive to player'"/></do_if>
+      <do_else><set_value name="md.$cm90.$micro.$active" exact="false"/><set_value name="md.$cm90.$micro.$status" exact="'Formation microscene failed: ' + $ms_result.$error"/></do_else>
+    </actions></cue>
+    <cue name="Stop" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <do_if value="md.$cm90.$micro? and md.$cm90.$micro.$formation?">
+        <set_value name="$exp_request" exact="table[$ships = md.$cm90.$micro.$formation.$ships]"/><include_actions ref="md.cm90_exp_ceasefire_disarm_tools.Disarm"/>
+        <set_value name="$ms_request" exact="table[$formation = md.$cm90.$micro.$formation]"/><include_actions ref="md.cm90_microscene_terran_and_xenon_together.RestoreCeasefire"/>
+        <set_value name="$exp_request" exact="table[$objects = md.$cm90.$micro.$formation.$ships]"/><include_actions ref="md.cm90_exp_object_remove_tools.Remove"/>
+        <set_value name="md.$cm90.$micro.$formation" exact="null"/>
+      </do_if>
+    </actions></cue>
+  </cues>
+</mdscript>

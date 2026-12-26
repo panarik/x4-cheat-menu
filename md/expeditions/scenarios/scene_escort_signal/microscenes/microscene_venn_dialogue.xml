@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mdscript name="cm90_microscene_venn_dialogue" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <!-- Isolated six-beat Mara Venn dialogue test with a stationary Pilgrim. -->
+  <cues>
+    <cue name="Start" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <signal_cue_instantly cue="Stop"/>
+      <set_value name="$vd_run" exact="1"/><do_if value="md.$cm90.$micro.$vennseq?"><set_value name="$vd_run" exact="md.$cm90.$micro.$vennseq + 1"/></do_if><set_value name="md.$cm90.$micro.$vennseq" exact="$vd_run"/>
+      <set_value name="$ms_request" exact="table[$place = event.param.$place, $distancekm = event.param.$dist, $xkm = event.param.$xkm, $ykm = event.param.$ykm, $zkm = event.param.$zkm]"/>
+      <include_actions ref="md.cm90_microscene_pilgrim_reveal.Spawn"/>
+      <set_value name="md.$cm90.$micro.$venndialog" exact="table[$active = $ms_result.$ok, $ship = $ms_result.$ship, $runid = $vd_run, $beat = 0, $nextdelay = 13s]"/>
+      <do_if value="$ms_result.$ok">
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO venn_dialogue Start run=' + $vd_run + ' ship=' + $ms_result.$ship + ' pos=' + $ms_result.$ship.position + ' pilot=' + $ms_result.$ship.pilot.knownname + ' isfemale=' + $ms_result.$ship.pilot.isfemale + ' age=' + player.age"/>
+        <set_value name="md.$cm90.$micro.$status" exact="'Mara Venn dialogue: lines 9-14 plus IFF approach request (line 16), Pilgrim holding position'"/>
+        <signal_cue_instantly cue="Beat" param="$vd_run"/>
+      </do_if>
+      <do_else><set_value name="md.$cm90.$micro.$active" exact="false"/><set_value name="md.$cm90.$micro.$status" exact="'Venn dialogue setup failed: ' + $ms_result.$error"/></do_else>
+    </actions></cue>
+
+    <!-- Delay is computed by comm.Face from subtitle length plus 1s breathing gap. -->
+    <cue name="Next" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><delay exact="md.$cm90.$micro.$venndialog.$nextdelay"/><actions>
+      <do_if value="md.$cm90.$micro.$venndialog != null"><do_if value="md.$cm90.$micro.$venndialog.$active and md.$cm90.$micro.$venndialog.$runid == event.param"><signal_cue_instantly cue="Beat" param="event.param"/></do_if></do_if>
+    </actions></cue>
+
+    <cue name="Beat" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <do_if value="md.$cm90.$micro.$venndialog != null">
+      <do_if value="md.$cm90.$micro.$venndialog.$active and md.$cm90.$micro.$venndialog.$runid == event.param">
+        <set_value name="$vd_beat" exact="md.$cm90.$micro.$venndialog.$beat"/>
+        <set_value name="$vd_line" exact="16"/><do_if value="$vd_beat lt 6"><set_value name="$vd_line" exact="$vd_beat + 9"/></do_if>
+        <set_value name="$exp_request" exact="table[$pilot = md.$cm90.$micro.$venndialog.$ship.pilot, $line = $vd_line, $caption = 'CAPTAIN MARA VENN // PILGRIM', $page = 359501]"/><include_actions ref="md.cm90_exp_comm_tools.Face"/>
+        <set_value name="$vd_hold" exact="if $exp_result.$holdtime != null then $exp_result.$holdtime else 13s"/>
+        <set_value name="md.$cm90.$micro.$venndialog.$nextdelay" exact="$vd_hold"/>
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO venn_dialogue Beat run=' + event.param + ' index=' + $vd_beat + ' line=' + $vd_line + ' holdtime=' + $vd_hold + ' cutscene=' + $exp_result.$cutsceneid + ' ok=' + $exp_result.$ok + ' age=' + player.age"/>
+        <do_if value="$vd_beat lt 6">
+          <set_value name="md.$cm90.$micro.$venndialog.$beat" exact="$vd_beat + 1"/><signal_cue_instantly cue="Next" param="event.param"/>
+        </do_if>
+        <do_else>
+          <set_value name="md.$cm90.$micro.$venndialog.$active" exact="false"/><set_value name="md.$cm90.$micro.$status" exact="'Mara Venn dialogue complete: all 7 transmissions played'"/>
+          <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO venn_dialogue complete run=' + event.param + ' age=' + player.age"/>
+        </do_else>
+      </do_if></do_if>
+    </actions></cue>
+
+    <cue name="Stop" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <do_if value="md.$cm90.$micro.$venndialog != null">
+        <set_value name="md.$cm90.$micro.$venndialog.$active" exact="false"/>
+        <set_value name="$exp_request" exact="table[$objects = [md.$cm90.$micro.$venndialog.$ship]]"/><include_actions ref="md.cm90_exp_object_remove_tools.Remove"/>
+        <set_value name="md.$cm90.$micro.$venndialog" exact="null"/>
+      </do_if>
+    </actions></cue>
+  </cues>
+</mdscript>

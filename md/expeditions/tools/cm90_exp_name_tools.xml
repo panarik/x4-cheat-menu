@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Names a scenario-owned object without changing its macro or ownership. -->
+<mdscript name="cm90_exp_name_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues><library name="Set"><actions>
+    <set_value name="$nm_req" exact="$exp_request"/><set_value name="$nm_error" exact="''"/>
+    <do_if value="not $nm_req.$object? or not $nm_req.$object.exists"><set_value name="$nm_error" exact="'object_unavailable'"/></do_if>
+    <do_elseif value="not $nm_req.$name? or $nm_req.$name == ''"><set_value name="$nm_error" exact="'name_required'"/></do_elseif>
+    <do_else><set_object_name object="$nm_req.$object" name="$nm_req.$name"/></do_else>
+    <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool object.name ok=' + ($nm_error == '') + ' object=' + $nm_req.$object + ' name=' + $nm_req.$name"/>
+    <set_value name="$exp_result" exact="table[$tool = 'object.name', $version = 1, $ok = $nm_error == '', $error = $nm_error, $object = $nm_req.$object]"/>
+  </actions></library></cues>
+</mdscript>

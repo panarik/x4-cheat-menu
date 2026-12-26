@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dispatcher for independently testable Expeditions microscenes. -->
+<mdscript name="cm90_exp_microscenes" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+  <cues>
+<cue name="Init_Globals" instantiate="true"><actions>
+    <do_if value="not md.$cm90?"><set_value name="md.$cm90" exact="table[$init = true]"/></do_if>
+    <do_if value="not md.$cm90.$micro?"><set_value name="md.$cm90.$micro" exact="table[$active = false, $id = '', $status = 'Idle']"/></do_if>
+    <do_if value="not md.$cm90.$micro.$noise?"><set_value name="md.$cm90.$micro.$noise" exact="null"/></do_if>
+    <do_if value="not md.$cm90.$micro.$dialogue?"><set_value name="md.$cm90.$micro.$dialogue" exact="null"/></do_if>
+    <do_if value="not md.$cm90.$micro.$reveal?"><set_value name="md.$cm90.$micro.$reveal" exact="null"/></do_if>
+    <do_if value="not md.$cm90.$micro.$withdrawal?"><set_value name="md.$cm90.$micro.$withdrawal" exact="null"/></do_if>
+    <do_if value="not md.$cm90.$micro.$venndialog?"><set_value name="md.$cm90.$micro.$venndialog" exact="null"/></do_if>
+    <do_if value="not md.$cm90.$micro.$flight20?"><set_value name="md.$cm90.$micro.$flight20" exact="null"/></do_if>
+    <do_if value="not md.$cm90.$micro.$intercept?"><set_value name="md.$cm90.$micro.$intercept" exact="null"/></do_if>
+    <do_if value="not md.$cm90.$micro.$formation?"><set_value name="md.$cm90.$micro.$formation" exact="null"/></do_if>
+    <do_if value="not md.$cm90.$micro.$noiseseq?"><set_value name="md.$cm90.$micro.$noiseseq" exact="0"/></do_if>
+    <do_if value="not md.$cm90.$micro.$vennseq?"><set_value name="md.$cm90.$micro.$vennseq" exact="0"/></do_if>
+    <do_if value="not md.$cm90.$micro.$flightseq?"><set_value name="md.$cm90.$micro.$flightseq" exact="0"/></do_if>
+    <do_if value="not md.$cm90.$micro.$kadeseq?"><set_value name="md.$cm90.$micro.$kadeseq" exact="0"/></do_if>
+    <do_if value="not md.$cm90.$micro.$trackseq?"><set_value name="md.$cm90.$micro.$trackseq" exact="0"/></do_if>
+  <do_if value="not md.$cm90.$micro.$pilgrimescort?"><set_value name="md.$cm90.$micro.$pilgrimescort" exact="null"/></do_if><do_if value="not md.$cm90.$micro.$escortseq?"><set_value name="md.$cm90.$micro.$escortseq" exact="0"/></do_if>
+    <do_if value="not md.$cm90.$micro.$waveapp?"><set_value name="md.$cm90.$micro.$waveapp" exact="null"/></do_if><do_if value="not md.$cm90.$micro.$waveseq?"><set_value name="md.$cm90.$micro.$waveseq" exact="0"/></do_if>
+    <do_if value="not md.$cm90.$micro.$w1kill?"><set_value name="md.$cm90.$micro.$w1kill" exact="null"/></do_if><do_if value="not md.$cm90.$micro.$w1killseq?"><set_value name="md.$cm90.$micro.$w1killseq" exact="0"/></do_if></actions></cue>
+    <cue name="Start" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <signal_cue_instantly cue="Stop"/>
+      <do_if value="not md.$cm90.$micro?"><set_value name="md.$cm90.$micro" exact="table[$active = false, $id = '', $status = 'Idle', $trackseq = 0]"/></do_if>
+      <do_if value="not md.$cm90.$micro.$trackseq?"><set_value name="md.$cm90.$micro.$trackseq" exact="0"/></do_if>
+      <set_value name="md.$cm90.$micro.$trackseq" operation="add"/>
+      <set_value name="md.$cm90.$micro.$id" exact="event.param.$id"/>
+      <set_value name="md.$cm90.$micro.$active" exact="true"/>
+      <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO START id=' + event.param.$id + ' age=' + player.age + ' player=' + player.entity.position + ' place=' + event.param.$place + ' dist=' + event.param.$dist + ' xyzkm=[' + event.param.$xkm + ',' + event.param.$ykm + ',' + event.param.$zkm + '] trackseq=' + md.$cm90.$micro.$trackseq"/>
+      <do_if value="event.param.$id == 'terran_xenon'"><signal_cue_instantly cue="md.cm90_microscene_terran_and_xenon_together.Start" param="event.param"/></do_if>
+      <do_elseif value="event.param.$id == 'echo_dialogue'"><signal_cue_instantly cue="md.cm90_microscene_echo_observation_dialogue.Start" param="event.param"/></do_elseif>
+      <do_elseif value="event.param.$id == 'xenon_noise'"><signal_cue_instantly cue="md.cm90_microscene_xenon_noise_channel.Start" param="event.param"/></do_elseif>
+      <do_elseif value="event.param.$id == 'kade_withdrawal'"><signal_cue_instantly cue="md.cm90_microscene_kade_withdrawal.Start" param="event.param"/></do_elseif>
+      <do_elseif value="event.param.$id == 'pilgrim_reveal'"><signal_cue_instantly cue="md.cm90_microscene_pilgrim_reveal.Start" param="event.param"/></do_elseif>
+      <do_elseif value="event.param.$id == 'xenon_intercept'"><signal_cue_instantly cue="md.cm90_microscene_xenon_intercept.Start" param="event.param"/></do_elseif>
+      <do_elseif value="event.param.$id == 'venn_dialogue'"><signal_cue_instantly cue="md.cm90_microscene_venn_dialogue.Start" param="event.param"/></do_elseif>
+      <do_elseif value="event.param.$id == 'flight_lead_20km'"><signal_cue_instantly cue="md.cm90_microscene_flight_lead_handoff.Start" param="event.param"/></do_elseif>
+      <do_elseif value="event.param.$id == 'escort_pilgrim'"><signal_cue_instantly cue="md.cm90_microscene_escort_pilgrim.Start" param="event.param"/></do_elseif>
+      <do_elseif value="event.param.$id == 'wave_approach'"><signal_cue_instantly cue="md.cm90_microscene_wave_approach.Start" param="event.param"/></do_elseif>
+      <do_elseif value="event.param.$id == 'phase1_kill_reinforce'"><signal_cue_instantly cue="md.cm90_microscene_phase1_kill_reinforce.Start" param="event.param"/></do_elseif>
+      <do_else><set_value name="md.$cm90.$micro.$active" exact="false"/><set_value name="md.$cm90.$micro.$status" exact="'Unknown microscene: ' + event.param.$id"/></do_else>
+      <signal_cue_instantly cue="Track" param="md.$cm90.$micro.$trackseq"/>
+    </actions></cue>
+    <cue name="Stop" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions>
+      <do_if value="md.$cm90.$micro?">
+        <signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH MICRO STOP id=' + md.$cm90.$micro.$id + ' active=' + md.$cm90.$micro.$active + ' age=' + player.age + ' status=' + md.$cm90.$micro.$status"/>
+        <do_if value="md.$cm90.$micro.$id == 'terran_xenon'"><signal_cue_instantly cue="md.cm90_microscene_terran_and_xenon_together.Stop"/></do_if>
+        <do_elseif value="md.$cm90.$micro.$id == 'echo_dialogue'"><signal_cue_instantly cue="md.cm90_microscene_echo_observation_dialogue.Stop"/></do_elseif>
+        <do_elseif value="md.$cm90.$micro.$id == 'xenon_noise'"><signal_cue_instantly cue="md.cm90_microscene_xenon_noise_channel.Stop"/></do_elseif>
+        <do_elseif value="md.$cm90.$micro.$id == 'kade_withdrawal'"><signal_cue_instantly cue="md.cm90_microscene_kade_withdrawal.Stop"/></do_elseif>
+        <do_elseif value="md.$cm90.$micro.$id == 'pilgrim_reveal'"><signal_cue_instantly cue="md.cm90_microscene_pilgrim_reveal.Stop"/></do_elseif>
+        <do_elseif value="md.$cm90.$micro.$id == 'xenon_intercept'"><signal_cue_instantly cue="md.cm90_microscene_xenon_intercept.Stop"/></do_elseif>
+        <do_elseif value="md.$cm90.$micro.$id == 'venn_dialogue'"><signal_cue_instantly cue="md.cm90_microscene_venn_dialogue.Stop"/></do_elseif>
+        <do_elseif value="md.$cm90.$micro.$id == 'flight_lead_20km'"><signal_cue_instantly cue="md.cm90_microscene_flight_lead_handoff.Stop"/></do_elseif>
+        <do_elseif value="md.$cm90.$micro.$id == 'escort_pilgrim'"><signal_cue_instantly cue="md.cm90_microscene_escort_pilgrim.Stop"/></do_elseif>
+        <do_elseif value="md.$cm90.$micro.$id == 'wave_approach'"><signal_cue_instantly cue="md.cm90_microscene_wave_approach.Stop"/></do_elseif>
+        <do_elseif value="md.$cm90.$micro.$id == 'phase1_kill_reinforce'"><signal_cue_instantly cue="md.cm90_microscene_phase1_kill_reinforce.Stop"/></do_elseif>
+        <set_value name="md.$cm90.$micro.$active" exact="false"/><set_value name="md.$cm90.$micro.$status" exact="'Microscene stopped; its objects were removed'"/>
+      </do_if>
+    </actions></cue>
+  <cue name="Schedule_Track" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><delay exact="5s"/><actions><do_if value="md.$cm90.$micro? and md.$cm90.$micro.$active and event.param == md.$cm90.$micro.$trackseq"><signal_cue_instantly cue="Track" param="event.param"/></do_if></actions></cue>
+    <cue name="Track" instantiate="true" namespace="this"><conditions><event_cue_signalled/></conditions><actions><do_if value="md.$cm90.$micro? and md.$cm90.$micro.$active and event.param == md.$cm90.$micro.$trackseq">
+      <set_value name="$tracked" exact="[]"/>
+      <do_if value="md.$cm90.$micro.$id == 'terran_xenon' and md.$cm90.$micro.$formation?"><set_value name="$tracked" exact="md.$cm90.$micro.$formation.$ships"/></do_if>
+      <do_elseif value="md.$cm90.$micro.$id == 'echo_dialogue' and md.$cm90.$micro.$dialogue?"><set_value name="$tracked" exact="md.$cm90.$micro.$dialogue.$formation.$ships"/></do_elseif>
+      <do_elseif value="md.$cm90.$micro.$id == 'kade_withdrawal' and md.$cm90.$micro.$withdrawal?"><set_value name="$tracked" exact="md.$cm90.$micro.$withdrawal.$ships"/></do_elseif>
+      <do_elseif value="md.$cm90.$micro.$id == 'pilgrim_reveal' and md.$cm90.$micro.$reveal?"><set_value name="$tracked" exact="[md.$cm90.$micro.$reveal.$ship]"/></do_elseif>
+      <do_elseif value="md.$cm90.$micro.$id == 'xenon_intercept' and md.$cm90.$micro.$intercept?"><set_value name="$tracked" exact="md.$cm90.$micro.$intercept.$formation.$ships"/><do_if value="md.$cm90.$micro.$intercept.$pilgrim?"><append_to_list name="$tracked" exact="md.$cm90.$micro.$intercept.$pilgrim"/></do_if></do_elseif>
+      <do_elseif value="md.$cm90.$micro.$id == 'venn_dialogue' and md.$cm90.$micro.$venndialog?"><set_value name="$tracked" exact="[md.$cm90.$micro.$venndialog.$ship]"/></do_elseif>
+      <do_elseif value="md.$cm90.$micro.$id == 'flight_lead_20km' and md.$cm90.$micro.$flight20?"><set_value name="$tracked" exact="[md.$cm90.$micro.$flight20.$ship]"/></do_elseif>
+      <do_elseif value="md.$cm90.$micro.$id == 'escort_pilgrim' and md.$cm90.$micro.$pilgrimescort != null"><set_value name="$tracked" exact="[md.$cm90.$micro.$pilgrimescort.$ship]"/></do_elseif>
+      <do_elseif value="md.$cm90.$micro.$id == 'wave_approach' and md.$cm90.$micro.$waveapp != null"><set_value name="$tracked" exact="md.$cm90.$micro.$waveapp.$ships"/></do_elseif>
+      <do_elseif value="md.$cm90.$micro.$id == 'phase1_kill_reinforce' and md.$cm90.$micro.$w1kill != null"><set_value name="$tracked" exact="md.$cm90.$micro.$w1kill.$allships"/></do_elseif>
+      <do_if value="(md.$cm90.$micro.$id == 'terran_xenon' or md.$cm90.$micro.$id == 'echo_dialogue') and $tracked.count gt 0">
+        <set_value name="$exp_request" exact="table[$ships = $tracked]"/><include_actions ref="md.cm90_exp_hold_check_tools.Enforce"/>
+      </do_if>
+      <set_value name="$exp_request" exact="table[$objects = $tracked, $tag = 'micro:' + md.$cm90.$micro.$id + ':seq' + md.$cm90.$micro.$trackseq]"/><include_actions ref="md.cm90_exp_track_tools.Snapshot"/>
+      <signal_cue_instantly cue="Schedule_Track" param="event.param"/>
+    </do_if></actions></cue>
+  </cues>
+</mdscript>

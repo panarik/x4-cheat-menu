@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Expeditions tool: create a piloted ship. One public operation per file.
+  Contract v1, synchronous include_actions ref="md.cm90_exp_ship_tools.Create".
+  Input $exp_request = table[$macro, $factionid, $fallback, $place, $xkm, $ykm, $zkm, $distancekm,
+                             $hold = true, $pilotmacro, $pilotname]
+  Output $exp_result = table[$tool, $version, $ok, $error, $ship, $faction, $placement]
+  Newly spawned ships get default Wait order so faction jobs cannot pull them into Patrol.
+  Scenario code must not call create_ship directly.
+-->
+<mdscript name="cm90_exp_ship_tools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+	<cues>
+		<library name="Create">
+			<actions>
+				<set_value name="$sh_req" exact="$exp_request"/>
+				<set_value name="$sh_macro" exact="$sh_req.$macro"/>
+				<do_if value="not $sh_macro and $sh_req.$ware?">
+					<set_value name="$sh_ware" exact="$sh_req.$ware"/>
+					<set_value name="$sh_macro" exact="@$sh_ware.objectmacro"/>
+					<do_if value="not $sh_macro"><set_value name="$sh_macro" exact="@$sh_ware.component"/></do_if>
+				</do_if>
+				<set_value name="$exp_request" exact="table[$place = $sh_req.$place, $xkm = $sh_req.$xkm, $ykm = $sh_req.$ykm, $zkm = $sh_req.$zkm, $distancekm = $sh_req.$distancekm]"/>
+				<include_actions ref="md.cm90_exp_placement_tools.Normalize"/>
+				<set_value name="$sh_place" exact="$exp_result"/>
+				<set_value name="$sh_fallback" exact="null"/><do_if value="$sh_req.$fallback?"><set_value name="$sh_fallback" exact="$sh_req.$fallback"/></do_if><set_value name="$exp_request" exact="table[$id = $sh_req.$factionid, $fallback = $sh_fallback]"/>
+				<include_actions ref="md.cm90_exp_faction_tools.Resolve"/>
+				<set_value name="$sh_faction" exact="$exp_result"/>
+				<set_value name="$sh_hold" exact="true"/><do_if value="$sh_req.$hold?"><set_value name="$sh_hold" exact="$sh_req.$hold"/></do_if>
+				<set_value name="$sh_pilotmacro" exact="if $sh_req.$pilotmacro? then $sh_req.$pilotmacro else null"/>
+				<set_value name="$sh_pilotname" exact="if $sh_req.$pilotname? then $sh_req.$pilotname else 'Captain'"/><set_value name="$sh_seed" exact="1337"/><do_if value="$sh_req.$seed?"><set_value name="$sh_seed" exact="$sh_req.$seed"/></do_if>
+				<set_value name="$sh_ship" exact="null"/>
+				<set_value name="$sh_error" exact="''"/>
+				<do_if value="not $sh_macro"><set_value name="$sh_error" exact="'ship_macro_missing'"/></do_if>
+				<do_elseif value="not $sh_place.$ok"><set_value name="$sh_error" exact="$sh_place.$error"/></do_elseif>
+				<do_elseif value="not $sh_faction.$ok"><set_value name="$sh_error" exact="$sh_faction.$error"/></do_elseif>
+				<do_else>
+					<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool ship.create place=' + $sh_place.$place + ' xkm=' + $sh_place.$xkm + ' ykm=' + $sh_place.$ykm + ' zkm=' + $sh_place.$zkm + ' macro=' + @$sh_macro.id"/>
+					<set_value name="$sh_unpiloted" exact="false"/><do_if value="$sh_req.$unpiloted?"><set_value name="$sh_unpiloted" exact="$sh_req.$unpiloted"/></do_if>
+					<do_if value="$sh_unpiloted">
+						<create_ship name="$sh_ship" macro="$sh_macro" zone="$sh_place.$zone">
+							<owner exact="$sh_faction.$faction" overridenpc="true"/>
+							<safepos object="$sh_place.$anchor" x="$sh_place.$xkm * 1km" y="$sh_place.$ykm * 1km" z="$sh_place.$zkm * 1km"/>
+						</create_ship>
+					</do_if>
+					<do_elseif value="$sh_pilotmacro != null">
+						<create_ship name="$sh_ship" macro="$sh_macro" zone="$sh_place.$zone" seed="$sh_seed">
+							<owner exact="$sh_faction.$faction" overridenpc="true"/>
+							<pilot macro="$sh_pilotmacro">
+								<name name="$sh_pilotname"/>
+							</pilot>
+							<people><fillpercent exact="100"/><person role="service" weight="100"><select race="[race.argon, race.paranid, race.teladi]" tags="tag.service"/></person></people>
+							<safepos object="$sh_place.$anchor" x="$sh_place.$xkm * 1km" y="$sh_place.$ykm * 1km" z="$sh_place.$zkm * 1km"/>
+						</create_ship>
+					</do_elseif>
+					<do_elseif value="$sh_faction.$faction.id == 'xenon'">
+						<create_ship name="$sh_ship" macro="$sh_macro" zone="$sh_place.$zone">
+							<owner exact="$sh_faction.$faction" overridenpc="true"/>
+							<pilot><select race="race.xenon" tags="tag.pilot"/></pilot>
+							<people><fillpercent exact="100"/><person role="service" weight="100"><select race="[race.argon, race.paranid, race.teladi]" tags="tag.service"/></person></people>
+							<safepos object="$sh_place.$anchor" x="$sh_place.$xkm * 1km" y="$sh_place.$ykm * 1km" z="$sh_place.$zkm * 1km"/>
+						</create_ship>
+					</do_elseif>
+					<do_elseif value="$sh_faction.$faction.id == 'khaak'">
+						<create_ship name="$sh_ship" macro="$sh_macro" zone="$sh_place.$zone">
+							<owner exact="$sh_faction.$faction" overridenpc="true"/>
+							<pilot><select faction="faction.khaak" tags="tag.aipilot"/></pilot>
+							<safepos object="$sh_place.$anchor" x="$sh_place.$xkm * 1km" y="$sh_place.$ykm * 1km" z="$sh_place.$zkm * 1km"/>
+						</create_ship>
+					</do_elseif>
+					<do_else>
+						<create_ship name="$sh_ship" macro="$sh_macro" zone="$sh_place.$zone">
+							<owner exact="$sh_faction.$faction" overridenpc="true"/>
+							<pilot><select faction="$sh_faction.$faction" tags="tag.pilot"/></pilot>
+							<people><fillpercent exact="100"/><person role="service" weight="100"><select race="[race.argon, race.paranid, race.teladi]" tags="tag.service"/></person></people>
+							<safepos object="$sh_place.$anchor" x="$sh_place.$xkm * 1km" y="$sh_place.$ykm * 1km" z="$sh_place.$zkm * 1km"/>
+						</create_ship>
+					</do_else>
+					<do_if value="$sh_ship == null">
+						<set_value name="$sh_error" exact="'ship_create_failed'"/>
+					</do_if>
+					<do_elseif value="not $sh_ship.exists">
+						<set_value name="$sh_error" exact="'ship_create_failed'"/>
+					</do_elseif>
+					<do_elseif value="$sh_hold">
+						<cancel_all_orders object="$sh_ship"/>
+						<create_order name="$sh_holdorder" object="$sh_ship" id="'Wait'" default="true"/>
+						<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool ship.create hold order Wait applied ship=' + $sh_ship + ' order=' + $sh_holdorder"/>
+					</do_elseif>
+					<set_value name="$sh_pname" exact="'null'"/><set_value name="$sh_pfemale" exact="'null'"/>
+					<do_if value="$sh_ship != null"><do_if value="$sh_ship.exists"><do_if value="$sh_ship.pilot != null">
+						<set_value name="$sh_pname" exact="$sh_ship.pilot.knownname"/><set_value name="$sh_pfemale" exact="$sh_ship.pilot.isfemale"/>
+					</do_if></do_if></do_if>
+				</do_else>
+				<signal_cue_instantly cue="md.cm90_window.LogFile" param="'HIGH ExpTool ship.create result ok=' + ($sh_error == '') + ' error=' + $sh_error + ' ship=' + $sh_ship + ' owner=' + $sh_faction.$faction + ' pilot=' + $sh_pname + ' isfemale=' + $sh_pfemale + ' requested=' + $sh_place.$place + ' actualpos=' + (if $sh_ship != null then $sh_ship.position else null) + ' sector=' + (if $sh_ship? and $sh_ship.exists then $sh_ship.sector else null)"/>
+					<set_value name="$exp_result" exact="table[$tool = 'ship.create', $version = 1, $ok = $sh_error == '', $error = $sh_error, $ship = $sh_ship, $faction = $sh_faction.$faction, $placement = $sh_place]"/>
+			</actions>
+		</library>
+	</cues>
+</mdscript>
