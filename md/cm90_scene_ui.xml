@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Spawn scene paint. Reads md.$cm90.$sceneui.
+  Column 2 is the type. Columns 3-4 are the races of that type.
+  The scene list spans 2-4 after both are chosen.
+  Clicks go to the UI model. This file does not filter, spawn, or refresh.
+-->
+<mdscript name="cm90_scene_ui" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="md.xsd">
+	<cues>
+		<cue name="Paint" instantiate="true" namespace="this">
+			<conditions>
+				<event_cue_signalled/>
+			</conditions>
+			<actions>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[
+						$col = 2, $halign = 'left', $fontsize = 13,
+						$text = {357424,60}
+					]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[
+						$col = 3, $colSpan = 2, $halign = 'left', $fontsize = 13,
+						$text = {357424,61}
+					]"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[
+						$col = 2, $echo = 'landmark',
+						$onClick = md.cm90_scene_ui_model.On_Kind,
+						$text = table[$text = {357424,56}, $halign = 'left']
+					]"/>
+				<do_if value="md.$cm90.$sceneui.$kind and @md.$cm90.$sceneui.$racebtns.count ge 1">
+					<set_value name="$b" exact="md.$cm90.$sceneui.$racebtns.{1}"/>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[
+							$col = 3, $colSpan = 2, $echo = $b.$id,
+							$onClick = md.cm90_scene_ui_model.On_Race,
+							$text = table[$text = $b.$text, $halign = 'left']
+						]"/>
+				</do_if>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+				<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[
+						$col = 2, $echo = 'plan',
+						$onClick = md.cm90_scene_ui_model.On_Kind,
+						$text = table[$text = {357424,57}, $halign = 'left']
+					]"/>
+				<do_if value="md.$cm90.$sceneui.$kind and @md.$cm90.$sceneui.$racebtns.count ge 2">
+					<set_value name="$b" exact="md.$cm90.$sceneui.$racebtns.{2}"/>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[
+							$col = 3, $colSpan = 2, $echo = $b.$id,
+							$onClick = md.cm90_scene_ui_model.On_Race,
+							$text = table[$text = $b.$text, $halign = 'left']
+						]"/>
+				</do_if>
+				<do_if value="md.$cm90.$sceneui.$kind">
+					<do_all exact="@md.$cm90.$sceneui.$racebtns.count" counter="$i">
+						<do_if value="$i gt 2">
+							<set_value name="$b" exact="md.$cm90.$sceneui.$racebtns.{$i}"/>
+							<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+							<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[
+									$col = 3, $colSpan = 2, $echo = $b.$id,
+									$onClick = md.cm90_scene_ui_model.On_Race,
+									$text = table[$text = $b.$text, $halign = 'left']
+								]"/>
+						</do_if>
+					</do_all>
+				</do_if>
+				<do_if value="md.$cm90.$sceneui.$kind and md.$cm90.$sceneui.$race">
+					<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]"/>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[
+							$col = 2, $colSpan = 3, $halign = 'left', $text = ' '
+						]"/>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]"/>
+					<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[
+							$col = 2, $colSpan = 3, $halign = 'left', $fontsize = 13,
+							$text = {357424,62}
+						]"/>
+					<do_if value="not @md.$cm90.$sceneui.$shown.count">
+						<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row" param="table[$selectable = false]"/>
+						<signal_cue_instantly cue="md.Simple_Menu_API.Make_Text" param="table[
+								$col = 2, $colSpan = 3, $halign = 'left',
+								$text = {357424,63}
+							]"/>
+					</do_if>
+					<do_else>
+						<do_all exact="md.$cm90.$sceneui.$shown.count" counter="$i">
+							<set_value name="$row" exact="md.$cm90.$sceneui.$shown.{$i}"/>
+							<signal_cue_instantly cue="md.Simple_Menu_API.Add_Row"/>
+							<signal_cue_instantly cue="md.Simple_Menu_API.Make_Button" param="table[
+									$col = 2, $colSpan = 3, $echo = $row.$id,
+									$onClick = md.cm90_scene_ui_model.On_Scene,
+									$text = table[$text = $row.$text, $halign = 'left']
+								]"/>
+						</do_all>
+					</do_else>
+				</do_if>
+			</actions>
+		</cue>
+	</cues>
+</mdscript>
